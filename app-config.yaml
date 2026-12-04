@@ -207,8 +207,8 @@ proxy:
         # Host: ${GRAFANA_PUBLIC_URL}
 
     # PagerDuty REST API, read-only, for the Incident response card's on-call
-    # rows. PAGERDUTY_TOKEN credential comes from the environment. 
-    # If PAGERDUTY_TOKEN is unset the Authorization header drops out, and 
+    # rows. PAGERDUTY_TOKEN credential comes from the environment.
+    # If PAGERDUTY_TOKEN is unset the Authorization header drops out, and
     # PagerDuty answers 401. The card renders the plain service link.
     # `credentials: require` to enable this only for signed-in users.
     '/pagerduty/api':

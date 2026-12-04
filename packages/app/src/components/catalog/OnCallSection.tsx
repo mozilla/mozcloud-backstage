@@ -47,30 +47,34 @@ export const OnCallSection = ({ serviceId }: { serviceId: string }) => {
   const classes = useStyles();
   const discoveryApi = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
-  const [onCall, setOnCall] = useState<OnCall | undefined>();
-  const [loading, setLoading] = useState(true);
+  // The service id is held *with* the result. Clearing it in the effect would
+  // be a render too late: on a service-id change React renders once with the
+  // old state before the effect runs, which would paint the previous System's
+  // on-call rows on the new System's card.
+  const [state, setState] = useState<{
+    serviceId: string;
+    loading: boolean;
+    onCall?: OnCall;
+  }>({ serviceId, loading: true });
 
   useEffect(() => {
-    // `current` guards against a response for a previous entity landing after
-    // the user has navigated to another System.
+    // `current` additionally guards against a response for a previous entity
+    // landing after the user has navigated away.
     let current = true;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
-    setLoading(true);
-    setOnCall(undefined);
+    setState({ serviceId, loading: true });
 
     fetchOnCall({ discoveryApi, fetchApi }, serviceId, controller.signal)
-      .then(result => {
-        if (current) setOnCall(result);
+      .then(onCall => {
+        if (current) setState({ serviceId, loading: false, onCall });
       })
       .catch(() => {
         // Deliberately silent: the service link is the fallback.
-        if (current) setOnCall(undefined);
+        if (current) setState({ serviceId, loading: false });
       })
-      .finally(() => {
-        if (current) setLoading(false);
-      });
+      .finally(() => clearTimeout(timer));
 
     return () => {
       current = false;
@@ -79,8 +83,12 @@ export const OnCallSection = ({ serviceId }: { serviceId: string }) => {
     };
   }, [discoveryApi, fetchApi, serviceId]);
 
-  if (loading) return <Progress />;
-  if (!onCall || onCall.levels.length === 0) return null;
+  // State belonging to a previous service id reads as "still loading" rather
+  // than as this service's answer.
+  if (state.serviceId !== serviceId || state.loading) return <Progress />;
+  if (!state.onCall || state.onCall.levels.length === 0) return null;
+
+  const onCall = state.onCall;
 
   return (
     <>

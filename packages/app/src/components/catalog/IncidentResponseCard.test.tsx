@@ -39,25 +39,32 @@ const allGroupFields = {
 // own rows, including the service link, are unaffected.
 const discoveryApi = { getBaseUrl: async () => 'http://backstage/api/proxy' };
 
+const cardIn = (
+  entity: Entity,
+  getEntityByRef: () => Promise<any>,
+  fetch: jest.Mock,
+) => (
+  <TestApiProvider
+    apis={[
+      [catalogApiRef, { getEntityByRef } as any],
+      [discoveryApiRef, discoveryApi as any],
+      [fetchApiRef, { fetch } as any],
+    ]}
+  >
+    <EntityProvider entity={entity}>
+      <IncidentResponseCard />
+    </EntityProvider>
+  </TestApiProvider>
+);
+
 const renderCard = (
   entity: Entity,
   getEntityByRef: () => Promise<any>,
   fetch: jest.Mock = jest.fn().mockRejectedValue(new Error('unreachable')),
 ) =>
-  renderInTestApp(
-    <TestApiProvider
-      apis={[
-        [catalogApiRef, { getEntityByRef } as any],
-        [discoveryApiRef, discoveryApi as any],
-        [fetchApiRef, { fetch } as any],
-      ]}
-    >
-      <EntityProvider entity={entity}>
-        <IncidentResponseCard />
-      </EntityProvider>
-    </TestApiProvider>,
-    { mountedRoutes: { '/catalog/:namespace/:kind/:name': entityRouteRef } },
-  );
+  renderInTestApp(cardIn(entity, getEntityByRef, fetch), {
+    mountedRoutes: { '/catalog/:namespace/:kind/:name': entityRouteRef },
+  });
 
 const href = (text: string) =>
   screen.getByText(text).closest('a')?.getAttribute('href');
@@ -131,7 +138,10 @@ describe('on-call section', () => {
         ok({
           service: {
             id: 'PABC123',
-            escalation_policy: { id: 'PPOLICY1', type: 'reference' },
+            escalation_policy: {
+              id: 'PPOLICY1',
+              type: 'escalation_policy_reference',
+            },
           },
         }),
       )
@@ -253,5 +263,43 @@ describe('on-call section', () => {
     expect(await screen.findByText('sponsor@mozilla.com')).toBeInTheDocument();
     expect(screen.getByText('Open in Slack')).toBeInTheDocument();
     expect(screen.getByText('Open in PagerDuty')).toBeInTheDocument();
+  });
+
+  it('starts the PagerDuty request without waiting for the owner lookup', async () => {
+    // A catalog lookup that never settles must not hold up PagerDuty: the two
+    // are independent, and gating one behind the other delays the fallback.
+    const fetch = onCallResponses();
+
+    await renderCard(
+      system(allSystemFields),
+      () => new Promise(() => {}),
+      fetch,
+    );
+
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
+  });
+
+  it('never shows the previous service on-call after the service id changes', async () => {
+    const fetch = onCallResponses();
+    const { rerender } = await renderCard(
+      system(allSystemFields),
+      async () => group(allGroupFields),
+      fetch,
+    );
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
+
+    // A second System whose PagerDuty call never settles. Ada belongs to the
+    // first service and must disappear on the very first render after the
+    // switch, not one render later.
+    const pending = jest.fn().mockReturnValue(new Promise(() => {}));
+    rerender(
+      cardIn(
+        system({ ...allSystemFields, 'pagerduty.com/service-id': 'POTHER' }),
+        async () => group(allGroupFields),
+        pending,
+      ),
+    );
+
+    expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument();
   });
 });

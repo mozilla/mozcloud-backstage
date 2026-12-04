@@ -41,7 +41,7 @@ const policyBody = {
   },
 };
 
-const oncallsBody = (more = false, name = 'Ada') => ({
+const oncallsBody = (more = false, name = 'Ada', offset = 0) => ({
   oncalls: [
     {
       escalation_level: 1,
@@ -52,7 +52,10 @@ const oncallsBody = (more = false, name = 'Ada') => ({
       },
     },
   ],
+  // PagerDuty echoes the paging fields back on every list response.
   more,
+  offset,
+  limit: 100,
 });
 
 const fetchApiOf = (...responses: unknown[]) => {
@@ -133,6 +136,38 @@ describe('fetchOnCall', () => {
     expect(fetch).toHaveBeenCalledTimes(4);
     expect(result.levels[0].people.map(p => p.name)).toEqual(['Ada', 'Bea']);
     expect(result.truncated).toBeUndefined();
+    // The second page must ask for the entries after the first, not repeat it.
+    expect(fetch.mock.calls[2][0]).toContain('offset=0');
+    expect(fetch.mock.calls[3][0]).toContain('offset=1');
+  });
+
+  it('does not mark the result truncated when the last allowed page completes it', async () => {
+    // Boundary: five pages are allowed, and the fifth says `more: false`.
+    const { fetchApi, fetch } = fetchApiOf(
+      ok(serviceBody()),
+      ok(policyBody),
+      ...Array.from({ length: 4 }, (_, i) => ok(oncallsBody(true, `User${i}`))),
+      ok(oncallsBody(false, 'Last')),
+    );
+
+    const result = await fetchOnCall({ discoveryApi, fetchApi }, 'PSERVICE');
+
+    expect(fetch).toHaveBeenCalledTimes(7);
+    expect(result.truncated).toBeUndefined();
+    expect(result.levels[0].people).toHaveLength(5);
+  });
+
+  it.each([
+    ['the escalation policy request', 1],
+    ['the on-calls request', 2],
+  ])('throws when %s fails, not just the first', async (_label, failAt) => {
+    const responses: unknown[] = [ok(serviceBody()), ok(policyBody)];
+    responses[failAt] = fail(500);
+    const { fetchApi } = fetchApiOf(...responses);
+
+    await expect(
+      fetchOnCall({ discoveryApi, fetchApi }, 'PSERVICE'),
+    ).rejects.toThrow('500');
   });
 
   it('stops at the page cap and marks the result truncated', async () => {
