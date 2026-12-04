@@ -9,6 +9,7 @@ import {
 import { Grid, Typography, makeStyles } from '@material-ui/core';
 import useAsync from 'react-use/lib/useAsync';
 import { readIncidentFields } from './incidentResponse';
+import { OnCallSection } from './OnCallSection';
 
 const useStyles = makeStyles(theme => ({
   label: {
@@ -70,6 +71,8 @@ export const IncidentResponseCard = () => {
     entity,
     owner,
   );
+  const pagerDutyServiceId =
+    entity.metadata.annotations?.['pagerduty.com/service-id'];
 
   return (
     <InfoCard title="Incident response">
@@ -113,6 +116,11 @@ export const IncidentResponseCard = () => {
         <Field label="PagerDuty service">
           {pagerDutyUrl && <Link to={pagerDutyUrl}>Open in PagerDuty</Link>}
         </Field>
+        {pagerDutyServiceId && (
+          <Field label="On call now" xs={12}>
+            <OnCallSection serviceId={pagerDutyServiceId} />
+          </Field>
+        )}
       </Grid>
     </InfoCard>
   );
