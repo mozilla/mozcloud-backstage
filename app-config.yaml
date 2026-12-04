@@ -207,13 +207,10 @@ proxy:
         # Host: ${GRAFANA_PUBLIC_URL}
 
     # PagerDuty REST API, read-only, for the Incident response card's on-call
-    # rows. Unlike Grafana the target is a fixed public URL, so only the
-    # credential comes from the environment: with PAGERDUTY_TOKEN unset the
-    # Authorization header drops out, the endpoint still initialises, and
-    # PagerDuty answers 401 — which the card renders as the plain service link.
-    # `credentials: require` is already the default; it is stated here on
-    # purpose, because it is what keeps the endpoint to signed-in Backstage
-    # users (their token is not forwarded upstream).
+    # rows. PAGERDUTY_TOKEN credential comes from the environment. 
+    # If PAGERDUTY_TOKEN is unset the Authorization header drops out, and 
+    # PagerDuty answers 401. The card renders the plain service link.
+    # `credentials: require` to enable this only for signed-in users.
     '/pagerduty/api':
       target: https://api.pagerduty.com
       allowedMethods: ['GET']
