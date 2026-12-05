@@ -6,6 +6,7 @@ import {
   EntityProvider,
 } from '@backstage/plugin-catalog-react';
 import { Entity } from '@backstage/catalog-model';
+import { discoveryApiRef, fetchApiRef } from '@backstage/core-plugin-api';
 import { IncidentResponseCard } from './IncidentResponseCard';
 
 const system = (annotations?: Record<string, string>): Entity => ({
@@ -32,15 +33,38 @@ const allGroupFields = {
   'mozilla.org/managers': 'a@mozilla.com,b@mozilla.com',
 };
 
-const renderCard = (entity: Entity, getEntityByRef: () => Promise<any>) =>
-  renderInTestApp(
-    <TestApiProvider apis={[[catalogApiRef, { getEntityByRef } as any]]}>
-      <EntityProvider entity={entity}>
-        <IncidentResponseCard />
-      </EntityProvider>
-    </TestApiProvider>,
-    { mountedRoutes: { '/catalog/:namespace/:kind/:name': entityRouteRef } },
-  );
+// The on-call section fetches through the proxy, so the card now needs these
+// two APIs. Unless a test says otherwise the fetch rejects, which is the
+// "PagerDuty unreachable" path: the section renders nothing and the card's
+// own rows, including the service link, are unaffected.
+const discoveryApi = { getBaseUrl: async () => 'http://backstage/api/proxy' };
+
+const cardIn = (
+  entity: Entity,
+  getEntityByRef: () => Promise<any>,
+  fetch: jest.Mock,
+) => (
+  <TestApiProvider
+    apis={[
+      [catalogApiRef, { getEntityByRef } as any],
+      [discoveryApiRef, discoveryApi as any],
+      [fetchApiRef, { fetch } as any],
+    ]}
+  >
+    <EntityProvider entity={entity}>
+      <IncidentResponseCard />
+    </EntityProvider>
+  </TestApiProvider>
+);
+
+const renderCard = (
+  entity: Entity,
+  getEntityByRef: () => Promise<any>,
+  fetch: jest.Mock = jest.fn().mockRejectedValue(new Error('unreachable')),
+) =>
+  renderInTestApp(cardIn(entity, getEntityByRef, fetch), {
+    mountedRoutes: { '/catalog/:namespace/:kind/:name': entityRouteRef },
+  });
 
 const href = (text: string) =>
   screen.getByText(text).closest('a')?.getAttribute('href');
@@ -96,4 +120,186 @@ it('keeps the System fields and shows N/A for the owner rows when the lookup fai
   expect(await screen.findAllByText('N/A')).toHaveLength(3);
   expect(screen.getByText('Open in Slack')).toBeInTheDocument();
   expect(screen.getByText('Open in PagerDuty')).toBeInTheDocument();
+});
+
+describe('on-call section', () => {
+  const ok = (body: unknown) =>
+    ({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: async () => body,
+    } as any);
+
+  const onCallResponses = () =>
+    jest
+      .fn()
+      .mockResolvedValueOnce(
+        ok({
+          service: {
+            id: 'PABC123',
+            escalation_policy: {
+              id: 'PPOLICY1',
+              type: 'escalation_policy_reference',
+            },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        ok({
+          escalation_policy: {
+            id: 'PPOLICY1',
+            name: 'MozCloud Engineering Escalation',
+            html_url:
+              'https://mozilla.pagerduty.com/escalation_policies/PPOLICY1',
+            escalation_rules: [
+              {
+                id: 'R1',
+                escalation_delay_in_minutes: 15,
+                targets: [
+                  { id: 'S1', type: 'schedule_reference', summary: 'Primary' },
+                ],
+              },
+              {
+                id: 'R2',
+                escalation_delay_in_minutes: 20,
+                targets: [
+                  { id: 'S2', type: 'schedule_reference', summary: 'Manager' },
+                ],
+              },
+            ],
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        ok({
+          oncalls: [
+            {
+              escalation_level: 1,
+              user: {
+                id: 'PU1',
+                summary: 'Ada Lovelace',
+                html_url: 'https://mozilla.pagerduty.com/users/PU1',
+              },
+            },
+          ],
+          more: false,
+        }),
+      );
+
+  it('shows the person on call per level, linked to their PagerDuty profile', async () => {
+    await renderCard(
+      system(allSystemFields),
+      async () => group(allGroupFields),
+      onCallResponses(),
+    );
+
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
+    expect(href('Ada Lovelace')).toBe(
+      'https://mozilla.pagerduty.com/users/PU1',
+    );
+    expect(screen.getByText(/Level 1 — Primary/)).toBeInTheDocument();
+    expect(screen.getByText(/escalates after 15m/)).toBeInTheDocument();
+  });
+
+  it('says so for a level with nobody on call, rather than N/A', async () => {
+    await renderCard(
+      system(allSystemFields),
+      async () => group(allGroupFields),
+      onCallResponses(),
+    );
+
+    expect(await screen.findByText('No one on call')).toBeInTheDocument();
+    expect(screen.getByText(/Level 2 — Manager/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['no token', 401],
+    ['an unknown service', 404],
+    ['a rate limit', 429],
+    ['an upstream failure', 503],
+  ])('falls back to the service link on %s', async (_label, status) => {
+    const fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status,
+      statusText: 'Error',
+      json: async () => ({}),
+    } as any);
+
+    await renderCard(
+      system(allSystemFields),
+      async () => group(allGroupFields),
+      fetch,
+    );
+
+    expect(await screen.findByText('Open in PagerDuty')).toBeInTheDocument();
+    expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument();
+    expect(screen.queryByText('No one on call')).not.toBeInTheDocument();
+  });
+
+  it('does not fetch at all when the System has no PagerDuty service', async () => {
+    const fetch = jest.fn();
+
+    await renderCard(
+      system({ 'mozilla.org/escalation-slack-channel-id': 'C0123456789' }),
+      async () => group(allGroupFields),
+      fetch,
+    );
+
+    expect(await screen.findByText('Open in Slack')).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('leaves the other rows readable while PagerDuty is still answering', async () => {
+    // A fetch that never settles stands in for a slow PagerDuty.
+    const fetch = jest.fn().mockReturnValue(new Promise(() => {}));
+
+    await renderCard(
+      system(allSystemFields),
+      async () => group(allGroupFields),
+      fetch,
+    );
+
+    expect(await screen.findByText('sponsor@mozilla.com')).toBeInTheDocument();
+    expect(screen.getByText('Open in Slack')).toBeInTheDocument();
+    expect(screen.getByText('Open in PagerDuty')).toBeInTheDocument();
+  });
+
+  it('starts the PagerDuty request without waiting for the owner lookup', async () => {
+    // A catalog lookup that never settles must not hold up PagerDuty: the two
+    // are independent, and gating one behind the other delays the fallback.
+    const fetch = onCallResponses();
+
+    await renderCard(
+      system(allSystemFields),
+      () => new Promise(() => {}),
+      fetch,
+    );
+
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
+  });
+
+  it('never shows the previous service on-call after the service id changes', async () => {
+    const fetch = onCallResponses();
+    const { rerender } = await renderCard(
+      system(allSystemFields),
+      async () => group(allGroupFields),
+      fetch,
+    );
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
+
+    // A second System whose PagerDuty call never settles. Ada belongs to the
+    // first service and must disappear on the very first render after the
+    // switch, not one render later.
+    const pending = jest.fn().mockReturnValue(new Promise(() => {}));
+    rerender(
+      cardIn(
+        system({ ...allSystemFields, 'pagerduty.com/service-id': 'POTHER' }),
+        async () => group(allGroupFields),
+        pending,
+      ),
+    );
+
+    expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument();
+  });
 });

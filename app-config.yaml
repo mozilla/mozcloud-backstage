@@ -206,6 +206,21 @@ proxy:
         Authorization: Bearer ${GRAFANA_TOKEN}
         # Host: ${GRAFANA_PUBLIC_URL}
 
+    # PagerDuty REST API, read-only, for the Incident response card's on-call
+    # rows. PAGERDUTY_TOKEN credential comes from the environment.
+    # If PAGERDUTY_TOKEN is unset the Authorization header drops out, and
+    # PagerDuty answers 401. The card renders the plain service link.
+    # `credentials: require` to enable this only for authenticated Backstage
+    # callers (user or service credentials; the caller's token is not
+    # forwarded upstream).
+    '/pagerduty/api':
+      target: https://api.pagerduty.com
+      allowedMethods: ['GET']
+      credentials: require
+      headers:
+        Authorization: Token token=${PAGERDUTY_TOKEN}
+        Accept: application/vnd.pagerduty+json;version=2
+
 # @backstage-community/plugin-grafana. `domain` is the user-facing (public,
 # IAP-protected) Grafana URL used to build clickable dashboard links — the
 # browser reaches it with the user's existing IAP session. API calls go via
