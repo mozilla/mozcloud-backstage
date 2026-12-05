@@ -127,8 +127,8 @@ describe('fetchOnCall', () => {
     const { fetchApi, fetch } = fetchApiOf(
       ok(serviceBody()),
       ok(policyBody),
-      ok(oncallsBody(true, 'Ada')),
-      ok(oncallsBody(false, 'Bea')),
+      ok(oncallsBody(true, 'Ada', 0)),
+      ok(oncallsBody(false, 'Bea', 1)),
     );
 
     const result = await fetchOnCall({ discoveryApi, fetchApi }, 'PSERVICE');
@@ -146,8 +146,10 @@ describe('fetchOnCall', () => {
     const { fetchApi, fetch } = fetchApiOf(
       ok(serviceBody()),
       ok(policyBody),
-      ...Array.from({ length: 4 }, (_, i) => ok(oncallsBody(true, `User${i}`))),
-      ok(oncallsBody(false, 'Last')),
+      ...Array.from({ length: 4 }, (_, i) =>
+        ok(oncallsBody(true, `User${i}`, i)),
+      ),
+      ok(oncallsBody(false, 'Last', 4)),
     );
 
     const result = await fetchOnCall({ discoveryApi, fetchApi }, 'PSERVICE');
@@ -174,7 +176,9 @@ describe('fetchOnCall', () => {
     const { fetchApi } = fetchApiOf(
       ok(serviceBody()),
       ok(policyBody),
-      ...Array.from({ length: 5 }, (_, i) => ok(oncallsBody(true, `User${i}`))),
+      ...Array.from({ length: 5 }, (_, i) =>
+        ok(oncallsBody(true, `User${i}`, i)),
+      ),
     );
 
     const result = await fetchOnCall({ discoveryApi, fetchApi }, 'PSERVICE');
