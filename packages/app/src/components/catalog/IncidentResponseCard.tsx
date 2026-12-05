@@ -57,13 +57,30 @@ export const IncidentResponseCard = () => {
 
   // A missing owner or a failed lookup leaves `owner` undefined, so the owner
   // rows show N/A while the System's own fields still render.
-  const { value: owner, loading } = useAsync(
-    async () =>
-      typeof ownerRef === 'string'
-        ? catalogApi.getEntityByRef(ownerRef)
-        : undefined,
+  //
+  // The result is tagged with the ref it was fetched for. On navigation between
+  // Systems, `useAsync` keeps the previous value for the first commit — before
+  // its effect sets `loading` — and React commits that render, so without the
+  // tag the previous System's owner, sponsor and managers can be painted on the
+  // new System's card. An `error` is current by the same reasoning, so it is
+  // allowed to settle the rows rather than holding them in a loading state.
+  const {
+    value: result,
+    loading,
+    error,
+  } = useAsync(
+    async () => ({
+      ownerRef,
+      entity:
+        typeof ownerRef === 'string'
+          ? await catalogApi.getEntityByRef(ownerRef)
+          : undefined,
+    }),
     [catalogApi, ownerRef],
   );
+
+  const ownerLoading = loading || (!error && result?.ownerRef !== ownerRef);
+  const owner = ownerLoading ? undefined : result?.entity;
 
   // No early return while the owner loads: that would delay mounting the
   // on-call section, serializing the PagerDuty request behind a catalog
@@ -91,7 +108,7 @@ export const IncidentResponseCard = () => {
     <InfoCard title="Incident response">
       <Grid container spacing={2}>
         <Field label="Owner">
-          {loading ? (
+          {ownerLoading ? (
             <Progress />
           ) : (
             owner && (
@@ -112,14 +129,14 @@ export const IncidentResponseCard = () => {
           )}
         </Field>
         <Field label="Sponsor">
-          {loading ? (
+          {ownerLoading ? (
             <Progress />
           ) : (
             sponsor && <Link to={`mailto:${sponsor}`}>{sponsor}</Link>
           )}
         </Field>
         <Field label="Managers" xs={12}>
-          {loading ? <Progress /> : managerLinks}
+          {ownerLoading ? <Progress /> : managerLinks}
         </Field>
         <Field label="Notification channel">
           {slackUrl && <Link to={slackUrl}>Open in Slack</Link>}

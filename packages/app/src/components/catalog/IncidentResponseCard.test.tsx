@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
+import { act, screen } from '@testing-library/react';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 import {
   catalogApiRef,
@@ -301,5 +302,79 @@ describe('on-call section', () => {
     );
 
     expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument();
+  });
+});
+
+describe('owner lookup across entities', () => {
+  // useAsync keeps its previous value for the first commit after its deps
+  // change, and React commits that render, so the previous System's owner
+  // rows can be painted on the next System's card. A plain rerender
+  // assertion cannot catch it: testing-library wraps rerender in act(),
+  // which flushes the effect first. This probe uses useLayoutEffect, which
+  // React runs after the DOM commit but before passive effects.
+  const systemOwnedBy = (name: string): Entity => ({
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: 'System',
+    metadata: { name: `system-${name}` },
+    spec: { owner: `group:workgroups/${name}` },
+  });
+
+  const groupNamed = (name: string): Entity => ({
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: 'Group',
+    metadata: {
+      name,
+      namespace: 'workgroups',
+      annotations: { 'mozilla.org/sponsor': `${name}@mozilla.com` },
+    },
+    spec: { type: 'workgroup' },
+  });
+
+  it('never paints the previous owner, not even for one commit', async () => {
+    const painted: string[] = [];
+    const Probe = () => {
+      useLayoutEffect(() => {
+        painted.push(document.body.textContent ?? '');
+      });
+      return null;
+    };
+
+    const tree = (entity: Entity) => (
+      <TestApiProvider
+        apis={[
+          [
+            catalogApiRef,
+            {
+              getEntityByRef: async (ref: string) =>
+                groupNamed(ref.split('/')[1]),
+            } as any,
+          ],
+          [discoveryApiRef, discoveryApi as any],
+          [fetchApiRef, { fetch: jest.fn() } as any],
+        ]}
+      >
+        <EntityProvider entity={entity}>
+          <IncidentResponseCard />
+        </EntityProvider>
+        <Probe />
+      </TestApiProvider>
+    );
+
+    const { rerender } = await renderInTestApp(tree(systemOwnedBy('alpha')), {
+      mountedRoutes: { '/catalog/:namespace/:kind/:name': entityRouteRef },
+    });
+    expect(await screen.findByText('alpha@mozilla.com')).toBeInTheDocument();
+
+    const before = painted.length;
+    await act(async () => {
+      rerender(tree(systemOwnedBy('beta')));
+    });
+
+    const afterSwitch = painted.slice(before);
+    expect(afterSwitch.length).toBeGreaterThan(0);
+    expect(
+      afterSwitch.filter(text => text.includes('alpha@mozilla.com')),
+    ).toEqual([]);
+    expect(await screen.findByText('beta@mozilla.com')).toBeInTheDocument();
   });
 });
