@@ -231,6 +231,11 @@ spec:
         title: 'Runbooks',
         icon: 'docs',
       },
+      {
+        url: 'https://finops.mozilla.cloud/service_dashboard.html?apps=service-ops',
+        title: 'GCP cost',
+        icon: 'dashboard',
+      },
     ]);
   });
 
@@ -318,6 +323,7 @@ spec:
     );
     expect(system.metadata.links?.map(l => l.title)).toEqual([
       'Runbooks',
+      'GCP cost',
       'Other',
     ]);
 
