@@ -1,5 +1,5 @@
 import { LoggerService } from '@backstage/backend-plugin-api';
-import { Entity } from '@backstage/catalog-model';
+import { Entity, EntityLink } from '@backstage/catalog-model';
 import { TenantRow } from './schema';
 import { readIncident } from './incident';
 import { pickDefined, tenantOwner, workgroupRef, DEFAULT_WG_REF } from './refs';
@@ -9,6 +9,41 @@ const TENANTS_REPO = 'mozilla/global-platform-admin';
 /** Build the source-location URL for a tenant's YAML in the upstream repo. */
 function tenantSourceLocation(appCode: string): string {
   return `url:https://github.com/${TENANTS_REPO}/blob/main/tenants/${appCode}.yaml`;
+}
+
+const FINOPS = 'https://finops.mozilla.cloud';
+
+/**
+ * Links-card entries for the tenant's cost on finops.mozilla.cloud.
+ *
+ * GCP cost: the service dashboard filters to the tenant's app_code. The
+ * dashboard only knows app_codes listed in global-platform-admin's
+ * billingetl/inventoryv1 CSVs. For any other tenant it drops the filter and
+ * shows all costs.
+ *
+ * Claude cost (aiservices tenants only): agents call Claude in their team's
+ * Claude Console workspace. The AI dashboard has no per-workspace filter, so
+ * this opens its "Spend by workspace" panel.
+ */
+function costLinks(appCode: string, fn: string): EntityLink[] {
+  return [
+    {
+      url: `${FINOPS}/service_dashboard.html?apps=${encodeURIComponent(
+        appCode,
+      )}`,
+      title: 'GCP cost',
+      icon: 'dashboard',
+    },
+    ...(fn === 'aiservices'
+      ? [
+          {
+            url: `${FINOPS}/ai_dashboard.html?tab=exec#:~:text=workspace`,
+            title: 'Claude cost by team workspace',
+            icon: 'dashboard',
+          },
+        ]
+      : []),
+  ];
 }
 
 /**
@@ -29,7 +64,8 @@ function tenantSourceLocation(appCode: string): string {
  *
  * The System also carries the incident-response fields from `globals.ops`
  * as annotations and Links-card entries. A malformed field is dropped on its
- * own and reported through `logger`; it never drops the tenant.
+ * own and reported through `logger`; it never drops the tenant. After those
+ * come links to the tenant's cost (see `costLinks`).
  */
 export function tenantToEntities(
   tenant: TenantRow,
@@ -74,7 +110,7 @@ export function tenantToEntities(
         tenant.globals.function,
         `risk-${tenant.globals.risk_level}`,
       ].filter((t): t is string => Boolean(t)),
-      ...(incident.links.length > 0 && { links: incident.links }),
+      links: [...incident.links, ...costLinks(sysName, fn)],
       annotations: baseAnn({
         // Link System pages back to the canonical tenant YAML upstream.
         'backstage.io/source-location': tenantSourceLocation(sysName),

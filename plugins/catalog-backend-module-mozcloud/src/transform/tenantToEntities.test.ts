@@ -9,6 +9,12 @@ import { workgroupRef } from './refs';
 
 const FIXTURE_LOCATION = 'file:src/__fixtures__/<name>.yaml';
 
+const gcpCost = (appCode: string) => ({
+  url: `https://finops.mozilla.cloud/service_dashboard.html?apps=${appCode}`,
+  title: 'GCP cost',
+  icon: 'dashboard',
+});
+
 const loadFixture = (name: string) => {
   const raw = readFileSync(
     resolve(__dirname, '..', '__fixtures__', `${name}.yaml`),
@@ -214,6 +220,7 @@ describe('tenantToEntities', () => {
           title: 'Report an issue',
           icon: 'help',
         },
+        gcpCost('opsfull'),
       ]);
     });
 
@@ -229,7 +236,7 @@ describe('tenantToEntities', () => {
       });
     });
 
-    it('maps a PagerDuty-only block to one annotation and no links', () => {
+    it('maps a PagerDuty-only block to one annotation and no incident links', () => {
       const system = systemOf(
         tenantToEntities(loadFixture('ops-pagerduty'), FIXTURE_LOCATION),
       );
@@ -242,16 +249,16 @@ describe('tenantToEntities', () => {
       )) {
         expect(system.metadata.annotations).not.toHaveProperty(key);
       }
-      expect(system.metadata).not.toHaveProperty('links');
+      expect(system.metadata.links).toEqual([gcpCost('opspagerduty')]);
     });
 
-    it('emits no incident annotations and no links for a tenant without ops', () => {
+    it('emits no incident annotations and no incident links for a tenant without ops', () => {
       const system = systemOf(
         tenantToEntities(loadFixture('backstage'), FIXTURE_LOCATION),
       );
 
       expectNoIncidentAnnotations(system);
-      expect(system.metadata).not.toHaveProperty('links');
+      expect(system.metadata.links).toEqual([gcpCost('backstage')]);
     });
 
     it('drops only an invalid leaf and warns with the tenant and field', () => {
@@ -279,6 +286,7 @@ describe('tenantToEntities', () => {
       });
       expect(system.metadata.links).toEqual([
         { url: 'https://example.com/wiki', title: 'Confluence', icon: 'docs' },
+        gcpCost('badops'),
       ]);
       expect(log.warn).toHaveBeenCalledTimes(2);
       expect(log.warn).toHaveBeenCalledWith(
@@ -306,7 +314,7 @@ describe('tenantToEntities', () => {
         'mozilla.org/risk-level': 'low',
       });
       expectNoIncidentAnnotations(system);
-      expect(system.metadata).not.toHaveProperty('links');
+      expect(system.metadata.links).toEqual([gcpCost('badops')]);
       expect(log.warn).toHaveBeenCalled();
     });
 
@@ -316,6 +324,32 @@ describe('tenantToEntities', () => {
       });
 
       expect(() => tenantToEntities(tenant, FIXTURE_LOCATION)).not.toThrow();
+    });
+  });
+
+  describe('cost links', () => {
+    it('adds a Claude cost link after the GCP cost link for aiservices tenants', () => {
+      const tenant = TenantRowSchema.parse({
+        globals: {
+          app_code: 'cloudeng-agents',
+          function: 'aiservices',
+          risk_level: 'high',
+          workgroups: ['cloud-engineering'],
+        },
+        realms: {},
+      });
+      const system = tenantToEntities(tenant, FIXTURE_LOCATION).find(
+        e => e.kind === 'System',
+      )!;
+
+      expect(system.metadata.links).toEqual([
+        gcpCost('cloudeng-agents'),
+        {
+          url: 'https://finops.mozilla.cloud/ai_dashboard.html?tab=exec#:~:text=workspace',
+          title: 'Claude cost by team workspace',
+          icon: 'dashboard',
+        },
+      ]);
     });
   });
 
