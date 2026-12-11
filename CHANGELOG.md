@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.1.9](https://github.com/mozilla/mozcloud-backstage/compare/v0.1.8...v0.1.9) (2026-12-10)
+
+
+### Features
+
+* **catalog:** link each tenant System to its cost on finops.mozilla.cloud ([f31ed69](https://github.com/mozilla/mozcloud-backstage/commit/f31ed69e22947ceb62899d9d1addf5cc6792f7fb))
+* **catalog:** link each tenant System to its cost on finops.mozilla.cloud ([90d66d7](https://github.com/mozilla/mozcloud-backstage/commit/90d66d7a8b4387c16d5e23e2a3143f80de4ad317))
+* **catalog:** show live PagerDuty on-call in the incident response card ([96201b8](https://github.com/mozilla/mozcloud-backstage/commit/96201b872d4596244f125086a9eddaa41da4aefe))
+* **catalog:** show live PagerDuty on-call in the incident response card ([0397b44](https://github.com/mozilla/mozcloud-backstage/commit/0397b44cf8f7d6fa98d7dfff40cd4058b617cb48))
+
+
+### Bug Fixes
+
+* **catalog:** address review findings on the on-call section ([f483266](https://github.com/mozilla/mozcloud-backstage/commit/f4832665b3cadb3de7942a20522f03070d8e153b))
+* **catalog:** correct the proxy auth comment and fixture paging offsets ([52fe627](https://github.com/mozilla/mozcloud-backstage/commit/52fe6274930c2f7ff5e50f874342eca3677fb4dd))
+
 ## [0.1.8](https://github.com/mozilla/mozcloud-backstage/compare/v0.1.7...v0.1.8) (2026-11-20)
 
 
