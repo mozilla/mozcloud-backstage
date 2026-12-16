@@ -6552,7 +6552,7 @@ __metadata:
     "@backstage/plugin-catalog-node": "npm:^4.0.0"
     "@google-cloud/bigquery": "npm:^8.3.0"
     "@types/js-yaml": "npm:^4.0.9"
-    js-yaml: "npm:^4.1.0"
+    js-yaml: "npm:^4.3.1"
     zod: "npm:^3.23.8"
   languageName: unknown
   linkType: soft
@@ -23482,6 +23482,17 @@ __metadata:
   bin:
     js-yaml: bin/js-yaml.mjs
   checksum: 10c0/ce17a1209c69bdba8725dda4e9a2067eba89461dda23ed24cdfec7dab968b39e5fe1610c5d3cf2ab28588a2c93744ca270bbeb6f50dc618f076e5bd10c94e7fd
+  languageName: node
+  linkType: hard
+
+"js-yaml@npm:^4.3.1":
+  version: 4.3.1
+  resolution: "js-yaml@npm:4.3.1"
+  dependencies:
+    argparse: "npm:^2.0.1"
+  bin:
+    js-yaml: bin/js-yaml.js
+  checksum: 10c0/13c500ca322e0c3f8c81686e6ecda96d2ea37b45247a420c17c7db36932d6965cc27391abc2d1a104501600e7f0d947a5f8b7be6db619c4fefa87901b3512807
   languageName: node
   linkType: hard
 
