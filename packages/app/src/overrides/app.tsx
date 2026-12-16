@@ -58,7 +58,7 @@ const mozcloudIcons = IconBundleBlueprint.make({
   name: 'mozcloud',
   params: {
     icons: {
-      github: GitHubIcon,
+      github: <GitHubIcon />,
       dawg: <DawgIcon width="1em" height="1em" />,
     },
   },
