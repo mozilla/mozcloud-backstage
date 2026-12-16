@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.10](https://github.com/mozilla/mozcloud-backstage/compare/v0.1.9...v0.1.10) (2026-12-16)
+
+
+### Miscellaneous Chores
+
+* release 0.1.10 ([1bf6856](https://github.com/mozilla/mozcloud-backstage/commit/1bf68562bbb1a47f5dc2a43b4dad589540d5bca4))
+
 ## [0.1.9](https://github.com/mozilla/mozcloud-backstage/compare/v0.1.8...v0.1.9) (2026-12-10)
 
 
