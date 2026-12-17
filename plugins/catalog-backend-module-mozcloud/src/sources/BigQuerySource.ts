@@ -1,6 +1,6 @@
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { BigQuery } from '@google-cloud/bigquery';
-import { ZodType, ZodTypeDef } from 'zod';
+import { ZodType } from 'zod';
 import { Source } from './Source';
 
 interface DefineBigQuerySourceOptions<T> {
@@ -8,7 +8,7 @@ interface DefineBigQuerySourceOptions<T> {
   query: string;
 
   /** Validated per row; bad rows are skipped and logged. */
-  schema: ZodType<T, ZodTypeDef, unknown>;
+  schema: ZodType<T, unknown>;
 
   /** Stable identifier — used in log lines and as the provider's location key. */
   description: string;

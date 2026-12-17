@@ -27,7 +27,7 @@
     "@google-cloud/bigquery": "^8.3.0",
     "@types/js-yaml": "^4.0.9",
     "js-yaml": "^4.1.0",
-    "zod": "^3.23.8"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@backstage/backend-test-utils": "^1.13.0",

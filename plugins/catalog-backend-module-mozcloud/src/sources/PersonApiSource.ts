@@ -1,6 +1,6 @@
 // Reserved: CIS Person API client for a future avatar-enrichment pass; not currently wired into any provider.
 import { LoggerService } from '@backstage/backend-plugin-api';
-import { ZodType, ZodTypeDef } from 'zod';
+import { ZodType } from 'zod';
 import { Source } from './Source';
 
 /** OAuth2 client-credentials config for the CIS Person API (via Auth0). */
@@ -19,7 +19,7 @@ export interface DefinePersonApiSourceOptions<T> {
   /** Path + query under apiBaseUrl, e.g. `/users/id/all/by_attribute_contains?...`. */
   listPath: string;
   /** Validates each unwrapped profile; bad rows are skipped and logged. */
-  schema: ZodType<T, ZodTypeDef, unknown>;
+  schema: ZodType<T, unknown>;
   /** Flattens a raw CIS profile before validation. */
   unwrap: (raw: Record<string, unknown>) => unknown;
   /** Stable identifier — used in logs and as the provider location key. */
