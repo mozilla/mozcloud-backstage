@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
+import { act, screen } from '@testing-library/react';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 import {
   catalogApiRef,
@@ -301,5 +302,122 @@ describe('on-call section', () => {
     );
 
     expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument();
+  });
+});
+
+describe('owner lookup across entities', () => {
+  // useAsync keeps its previous value for the first commit after its deps
+  // change, and React commits that render, so the previous System's owner
+  // rows can be painted on the next System's card. A plain rerender
+  // assertion cannot catch it: testing-library wraps rerender in act(),
+  // which flushes the effect first. This probe uses useLayoutEffect, which
+  // React runs after the DOM commit but before passive effects.
+  // Every System field is set, so the only N/A rows these tests can produce
+  // are the owner-derived ones.
+  const systemOwnedBy = (name: string): Entity => ({
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: 'System',
+    metadata: { name: `system-${name}`, annotations: allSystemFields },
+    spec: { owner: `group:workgroups/${name}` },
+  });
+
+  const groupNamed = (name: string): Entity => ({
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: 'Group',
+    metadata: {
+      name,
+      namespace: 'workgroups',
+      annotations: {
+        'mozilla.org/sponsor': `${name}@mozilla.com`,
+        'mozilla.org/managers': `manager-${name}@mozilla.com`,
+      },
+    },
+    spec: { type: 'workgroup' },
+  });
+
+  // A fresh recorder per test: `painted` ends up holding exactly the frames a
+  // browser could have shown between the two entities.
+  const probe = () => {
+    const painted: string[] = [];
+    const Probe = () => {
+      useLayoutEffect(() => {
+        painted.push(document.body.textContent ?? '');
+      });
+      return null;
+    };
+    return { painted, Probe };
+  };
+
+  const treeWith =
+    (getEntityByRef: (ref: string) => Promise<Entity>, Probe: () => null) =>
+    (entity: Entity) =>
+      (
+        <TestApiProvider
+          apis={[
+            [catalogApiRef, { getEntityByRef } as any],
+            [discoveryApiRef, discoveryApi as any],
+            [
+              fetchApiRef,
+              {
+                fetch: jest.fn().mockRejectedValue(new Error('unreachable')),
+              } as any,
+            ],
+          ]}
+        >
+          <EntityProvider entity={entity}>
+            <IncidentResponseCard />
+          </EntityProvider>
+          <Probe />
+        </TestApiProvider>
+      );
+
+  it('never paints the previous owner, not even for one commit', async () => {
+    const { painted, Probe } = probe();
+    const tree = treeWith(async ref => groupNamed(ref.split('/')[1]), Probe);
+
+    const { rerender } = await renderInTestApp(tree(systemOwnedBy('alpha')), {
+      mountedRoutes: { '/catalog/:namespace/:kind/:name': entityRouteRef },
+    });
+    expect(await screen.findByText('alpha@mozilla.com')).toBeInTheDocument();
+
+    const before = painted.length;
+    await act(async () => {
+      rerender(tree(systemOwnedBy('beta')));
+    });
+
+    const afterSwitch = painted.slice(before);
+    expect(afterSwitch.length).toBeGreaterThan(0);
+    expect(
+      afterSwitch.filter(text => text.includes('alpha@mozilla.com')),
+    ).toEqual([]);
+    expect(await screen.findByText('beta@mozilla.com')).toBeInTheDocument();
+  });
+
+  it('never settles the owner rows on the previous lookup failure', async () => {
+    const { painted, Probe } = probe();
+    const tree = treeWith(async ref => {
+      const name = ref.split('/')[1];
+      if (name === 'alpha') throw new Error('catalog unavailable');
+      return groupNamed(name);
+    }, Probe);
+
+    const { rerender } = await renderInTestApp(tree(systemOwnedBy('alpha')), {
+      mountedRoutes: { '/catalog/:namespace/:kind/:name': entityRouteRef },
+    });
+    // alpha's lookup failed, so its three owner rows settled to N/A.
+    expect(await screen.findAllByText('N/A')).toHaveLength(3);
+
+    const before = painted.length;
+    await act(async () => {
+      rerender(tree(systemOwnedBy('beta')));
+    });
+
+    // `useAsync` holds a rejection in `error`, which carries no ref of its own.
+    // Left untagged, alpha's failure reads as beta's answer and settles beta's
+    // owner rows to N/A for that first commit, before the effect clears it.
+    const afterSwitch = painted.slice(before);
+    expect(afterSwitch.length).toBeGreaterThan(0);
+    expect(afterSwitch.filter(text => text.includes('N/A'))).toEqual([]);
+    expect(await screen.findByText('beta@mozilla.com')).toBeInTheDocument();
   });
 });

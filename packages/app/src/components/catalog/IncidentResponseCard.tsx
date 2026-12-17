@@ -57,13 +57,29 @@ export const IncidentResponseCard = () => {
 
   // A missing owner or a failed lookup leaves `owner` undefined, so the owner
   // rows show N/A while the System's own fields still render.
-  const { value: owner, loading } = useAsync(
-    async () =>
-      typeof ownerRef === 'string'
-        ? catalogApi.getEntityByRef(ownerRef)
-        : undefined,
-    [catalogApi, ownerRef],
-  );
+  //
+  // The result is tagged with the ref it was fetched for. On navigation between
+  // Systems, `useAsync` keeps its previous value for the first commit — before
+  // its effect sets `loading` — and React commits that render, so without the
+  // tag the previous System's owner, sponsor and managers can be painted on the
+  // new System's card.
+  //
+  // A failed lookup resolves rather than rejecting, so that it carries the tag
+  // too. `useAsync` holds a rejection in `error`, which has no ref on it: a
+  // stale `error` would otherwise read as this System's answer and settle the
+  // rows to N/A for that same first commit. Both outcomes are now tagged, so
+  // the ref comparison alone decides whether the result belongs to this System.
+  const { value: result, loading } = useAsync(async () => {
+    if (typeof ownerRef !== 'string') return { ownerRef, entity: undefined };
+    try {
+      return { ownerRef, entity: await catalogApi.getEntityByRef(ownerRef) };
+    } catch {
+      return { ownerRef, entity: undefined };
+    }
+  }, [catalogApi, ownerRef]);
+
+  const ownerLoading = loading || result?.ownerRef !== ownerRef;
+  const owner = ownerLoading ? undefined : result?.entity;
 
   // No early return while the owner loads: that would delay mounting the
   // on-call section, serializing the PagerDuty request behind a catalog
@@ -91,7 +107,7 @@ export const IncidentResponseCard = () => {
     <InfoCard title="Incident response">
       <Grid container spacing={2}>
         <Field label="Owner">
-          {loading ? (
+          {ownerLoading ? (
             <Progress />
           ) : (
             owner && (
@@ -112,14 +128,14 @@ export const IncidentResponseCard = () => {
           )}
         </Field>
         <Field label="Sponsor">
-          {loading ? (
+          {ownerLoading ? (
             <Progress />
           ) : (
             sponsor && <Link to={`mailto:${sponsor}`}>{sponsor}</Link>
           )}
         </Field>
         <Field label="Managers" xs={12}>
-          {loading ? <Progress /> : managerLinks}
+          {ownerLoading ? <Progress /> : managerLinks}
         </Field>
         <Field label="Notification channel">
           {slackUrl && <Link to={slackUrl}>Open in Slack</Link>}
