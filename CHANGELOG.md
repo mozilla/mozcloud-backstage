@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.12](https://github.com/mozilla/mozcloud-backstage/compare/v0.1.11...v0.1.12) (2026-12-17)
+
+
+### Bug Fixes
+
+* **catalog:** never render the previous System's owner after navigation ([e78d177](https://github.com/mozilla/mozcloud-backstage/commit/e78d177078918fd58a36daa214a1af75173b200d))
+* **catalog:** never render the previous System's owner after navigation ([fd40428](https://github.com/mozilla/mozcloud-backstage/commit/fd40428e18e800f2265e816ca17e4945f8a03fce))
+* **catalog:** tag the owner lookup's failure with its ref too ([57d37d2](https://github.com/mozilla/mozcloud-backstage/commit/57d37d20872bcfce9fccbde32d0a9153ad9782d0))
+* **deps:** move the mozcloud catalog plugin to zod 4 ([3f0f3a3](https://github.com/mozilla/mozcloud-backstage/commit/3f0f3a3344ba5349ad5cc8f992f27480c4081557))
+
 ## [0.1.11](https://github.com/mozilla/mozcloud-backstage/compare/v0.1.10...v0.1.11) (2026-12-16)
 
 
