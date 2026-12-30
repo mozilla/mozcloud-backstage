@@ -47,10 +47,22 @@ export const MozillaMetadataCard = () => {
   const clusterType = ann['mozilla.org/cluster-type'];
   const riskUuid = ann['mozilla.org/risk-uuid'];
   const tickets = splitCsv(ann['mozilla.org/tickets']);
+  // The tenant transform points this at the tenant YAML in global-platform-admin.
+  const sourceLocation = ann['backstage.io/source-location'];
+  const tenantUrl = sourceLocation?.startsWith('url:')
+    ? sourceLocation.slice('url:'.length)
+    : undefined;
+  const tenant = entity.metadata.name;
 
   return (
     <InfoCard title="Mozilla">
       <Grid container spacing={2}>
+        <Grid item xs={12}>
+          <Typography className={classes.label}>MozCloud tenant</Typography>
+          <Typography variant="body2">
+            {tenantUrl ? <Link to={tenantUrl}>{tenant}</Link> : tenant}
+          </Typography>
+        </Grid>
         {fn && (
           <Grid item xs={6}>
             <Typography className={classes.label}>Function</Typography>
