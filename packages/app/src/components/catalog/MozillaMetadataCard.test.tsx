@@ -22,9 +22,7 @@ const renderCard = (entity: Entity) =>
   );
 
 it('names the tenant and links to its YAML', async () => {
-  await renderCard(
-    system({ 'backstage.io/source-location': `url:${TENANT_URL}` }),
-  );
+  await renderCard(system());
   expect(screen.getByText('MozCloud tenant')).toBeInTheDocument();
   expect(screen.getByText('merino').closest('a')).toHaveAttribute(
     'href',
@@ -32,19 +30,20 @@ it('names the tenant and links to its YAML', async () => {
   );
 });
 
-it.each([
-  ['no source-location', undefined],
-  [
-    'a non-url source-location',
-    { 'backstage.io/source-location': 'file:/x.yaml' },
-  ],
-])(
-  'shows the tenant name without a link when there is %s',
-  async (_case, annotations) => {
-    await renderCard(system(annotations));
-    expect(screen.getByText('merino').closest('a')).toBeNull();
-  },
-);
+// Owner overlays can override `backstage.io/source-location`, so the link
+// must not depend on it.
+it('links to the tenant YAML even when an overlay repoints source-location', async () => {
+  await renderCard(
+    system({
+      'backstage.io/source-location':
+        'url:https://github.com/mozilla/webservices-infra/tree/main/merino/',
+    }),
+  );
+  expect(screen.getByText('merino').closest('a')).toHaveAttribute(
+    'href',
+    TENANT_URL,
+  );
+});
 
 it('lists the tenant row first', async () => {
   await renderCard(system({ 'mozilla.org/function': 'webservices' }));

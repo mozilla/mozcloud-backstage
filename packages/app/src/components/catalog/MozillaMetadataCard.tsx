@@ -47,12 +47,10 @@ export const MozillaMetadataCard = () => {
   const clusterType = ann['mozilla.org/cluster-type'];
   const riskUuid = ann['mozilla.org/risk-uuid'];
   const tickets = splitCsv(ann['mozilla.org/tickets']);
-  // The tenant transform points this at the tenant YAML in global-platform-admin.
-  const sourceLocation = ann['backstage.io/source-location'];
-  const tenantUrl = sourceLocation?.startsWith('url:')
-    ? sourceLocation.slice('url:'.length)
-    : undefined;
+  // System name is the tenant's app_code (see tenantToEntities). Not read from
+  // `backstage.io/source-location`, which owner overlays can override.
   const tenant = entity.metadata.name;
+  const tenantUrl = `https://github.com/mozilla/global-platform-admin/blob/main/tenants/${tenant}.yaml`;
 
   return (
     <InfoCard title="Mozilla">
@@ -60,7 +58,7 @@ export const MozillaMetadataCard = () => {
         <Grid item xs={12}>
           <Typography className={classes.label}>MozCloud tenant</Typography>
           <Typography variant="body2">
-            {tenantUrl ? <Link to={tenantUrl}>{tenant}</Link> : tenant}
+            <Link to={tenantUrl}>{tenant}</Link>
           </Typography>
         </Grid>
         {fn && (
