@@ -59,6 +59,10 @@ app:
         config:
           type: content
 
+    - entity-card:catalog/mozcloud-environments:
+        config:
+          type: content
+
     # Default the Group "Members" card to aggregated view so subgroup
     # members appear without having to toggle. The toggle remains
     # available for switching back to direct-only.

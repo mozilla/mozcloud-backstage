@@ -63,16 +63,20 @@ const chartCard = EntityCardBlueprint.make({
   },
 });
 
-const deploymentCard = EntityCardBlueprint.make({
-  name: 'mozcloud-deployment',
+const environmentsCard = EntityCardBlueprint.make({
+  name: 'mozcloud-environments',
   params: {
-    filter: { kind: 'component', 'spec.type': 'helm-deployment' },
-    type: 'info',
+    filter: {
+      kind: 'component',
+      'spec.type': 'service',
+      'metadata.annotations.mozilla.org/deployments': { $exists: true },
+    },
+    type: 'content',
     loader: async () => {
-      const { DeploymentCard } = await import(
-        '../components/catalog/DeploymentCard'
+      const { EnvironmentsCard } = await import(
+        '../components/catalog/EnvironmentsCard'
       );
-      return <DeploymentCard />;
+      return <EnvironmentsCard />;
     },
   },
 });
@@ -93,7 +97,7 @@ const diagramContent = EntityContentBlueprint.make({
 
 /**
  * Overrides for the catalog plugin. Adds Mozilla-specific cards (System
- * metadata, incident response, GCP project info, chart/deployment details)
+ * metadata, incident response, GCP project info, chart details and environments)
  * on Overview, and
  * registers a dedicated Diagram tab for the relations graph.
  *
@@ -115,7 +119,7 @@ export const catalogModule = createFrontendModule({
     mozillaMetadataCard,
     gcpProjectCard,
     chartCard,
-    deploymentCard,
+    environmentsCard,
     diagramContent,
   ],
 });
