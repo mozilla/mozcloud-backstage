@@ -171,7 +171,7 @@ flowchart LR
 | Provider  | Source                                                                    | Entities                                                                                                                                                                                                                      |
 | --------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Tenant    | `tenants`                                                                 | **Domain** per function (webservices, dataservices, …); **System** per tenant, named after its `app_code`; **Resource** `gcp-project` per realm that has a project; **Resource** `gcp-entitlement` per additional entitlement |
-| Tenant    | `tenants.globals.deployment.charts` joined with `tenants_deployed_charts` | **Component** `service` per Helm chart; **Component** `helm-deployment` per (realm, environment) for Argo CD charts, a `subcomponentOf` the chart, with region and Argo CD link annotations                                   |
+| Tenant    | `tenants.globals.deployment.charts` joined with `tenants_deployed_charts` | **Component** `service` per Helm chart; for Argo CD charts, a `mozilla.org/deployments` annotation lists each (realm, environment) with its regions, Argo CD apps and values file, shown in the Environments card             |
 | Workgroup | `workgroups`                                                              | **Group** `workgroup` and **Group** `workgroup-subgroup` in the `workgroups` namespace; **User** `gcp/<localpart>` for `@firefox.gcp.mozilla.com` members                                                                     |
 | Workgroup | `workgroup_subgroup_members`                                              | No new entities; fills each subgroup's `spec.members` with `user:people/<name>` refs                                                                                                                                          |
 | People    | `workgroup_subgroup_members` (`member_type='user'`)                       | **User** per person in the `people` namespace (Gravatar avatar, GitHub annotations when known); **Group** `people/all-staff`, which every person is a member of                                                               |
@@ -183,7 +183,6 @@ flowchart TD
     Domain[Domain<br/>function, e.g. webservices]
     System[System<br/>tenant app_code]
     Chart[Component: service<br/>Helm chart]
-    Deploy[Component: helm-deployment<br/>realm + environment]
     Proj[Resource: gcp-project<br/>per realm]
     Ent[Resource: gcp-entitlement]
     WGroup["Group: workgroup<br/>workgroups/WG"]
@@ -194,7 +193,6 @@ flowchart TD
 
     System -->|domain| Domain
     Chart -->|system| System
-    Deploy -->|subcomponentOf| Chart
     Proj -->|system| System
     Ent -->|system| System
     Ent -->|dependsOn| Sub
@@ -283,12 +281,12 @@ with `spec.system: <app_code>`):
 
 ### Terminology
 
-| Service owners say | Backstage                   | Pipeline       |
-| ------------------ | --------------------------- | -------------- |
-| service / app      | System                      | tenant         |
-| team               | Group                       | workgroup      |
-| deployment         | Component (helm-deployment) | deployed chart |
-| GCP project        | Resource (`gcp-project`)    | realm project  |
+| Service owners say | Backstage                          | Pipeline       |
+| ------------------ | ---------------------------------- | -------------- |
+| service / app      | System                             | tenant         |
+| team               | Group                              | workgroup      |
+| deployment         | Environments card on the Component | deployed chart |
+| GCP project        | Resource (`gcp-project`)           | realm project  |
 
 ### Configuration
 

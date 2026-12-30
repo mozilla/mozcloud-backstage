@@ -56,6 +56,17 @@ function argoCdUrl(args: {
   return `https://${functionName}.argocd.global.mozgcp.net/applications/argocd-${functionName}/${app}?view=tree&resource=`;
 }
 
+/**
+ * One `(realm, environment)` a chart is deployed to, as stored in the
+ * service Component's `mozilla.org/deployments` annotation.
+ */
+export interface ChartEnvironment {
+  realm: string;
+  environment: string;
+  valuesUrl: string;
+  regions: Array<{ region: string; argocdUrl: string }>;
+}
+
 type RealmEnvKey = string;
 function realmEnvKey(realm: string, env: string): RealmEnvKey {
   return `${realm} ${env}`;
@@ -91,17 +102,16 @@ function groupRealmEnvRegions(
  * Pure transform: a single chart-deployments row -> the Backstage entities
  * that represent the chart and where it's deployed.
  *
- * Emits:
- *   - 1 Component (helm chart, `type: service`) per row, owned by the
- *     tenant's primary workgroup and attached to the tenant System. Carries
- *     a link to the Helm chart directory in the function's `<function>-infra`
- *     repo, plus (for argocd charts) one ArgoCD link per
- *     `(environment, region)` it is deployed to.
- *   - 1 Component (helm-deployment) per `(realm, environment)` observed in
- *     `deployments[]`, when `deployment_type === 'argocd'`. Carries links to
- *     the Helm chart directory and to that environment's
- *     `values-<environment>.yaml`. The environment's regions are aggregated
- *     into the `mozilla.org/regions` / `mozilla.org/argocd-urls` annotations.
+ * Emits 1 Component (helm chart, `type: service`) per row, owned by the
+ * tenant's primary workgroup and attached to the tenant System. Carries a
+ * link to the Helm chart directory in the function's `<function>-infra`
+ * repo, plus (for argocd charts) one ArgoCD link per `(environment, region)`
+ * it is deployed to.
+ *
+ * For argocd charts, the `mozilla.org/deployments` annotation holds a JSON
+ * array with one {@link ChartEnvironment} per `(realm, environment)` observed
+ * in `deployments[]`: its regions with their ArgoCD app URLs, and its
+ * `values-<environment>.yaml` URL. The Environments card renders it.
  */
 export function chartToEntities(
   row: ChartDeploymentsRow,
@@ -131,19 +141,36 @@ export function chartToEntities(
   const grouped = isArgo ? groupRealmEnvRegions(row.deployments) : [];
   const chartUrl = chartDirUrl(functionName, sysName, componentName);
 
-  // Helm chart link for every chart, plus per-(env, region) ArgoCD links on
-  // the service so operators can jump to any environment from one place.
-  const serviceLinks: EntityLink[] = [
-    { url: chartUrl, title: 'Helm chart', icon: 'github' },
-    ...grouped.flatMap(({ environment, regions }) =>
-      regions.map(region => ({
-        url: argoCdUrl({
+  const environments: ChartEnvironment[] = grouped.map(
+    ({ realm, environment, regions }) => ({
+      realm,
+      environment,
+      valuesUrl: valuesFileUrl(
+        functionName,
+        sysName,
+        componentName,
+        environment,
+      ),
+      regions: regions.map(region => ({
+        region,
+        argocdUrl: argoCdUrl({
           functionName,
           appCode: sysName,
           chartName: row.chart_name,
           envName: environment,
           region,
         }),
+      })),
+    }),
+  );
+
+  // Helm chart link for every chart, plus per-(env, region) ArgoCD links on
+  // the service so operators can jump to any environment from one place.
+  const serviceLinks: EntityLink[] = [
+    { url: chartUrl, title: 'Helm chart', icon: 'github' },
+    ...environments.flatMap(({ environment, regions }) =>
+      regions.map(({ region, argocdUrl }) => ({
+        url: argocdUrl,
         title: `ArgoCD: ${environment} (${region})`,
         icon: 'dashboard',
       })),
@@ -170,6 +197,8 @@ export function chartToEntities(
         // Grafana dashboard selector so the Grafana dashboards/alerts
         'grafana/dashboard-selector': `tags @> 'app_code=${sysName}' && tags @> 'component_code=${componentName}'`,
         'grafana/alert-label-selector': `app_code=${sysName}, component_code=${componentName}`,
+        'mozilla.org/deployments':
+          environments.length > 0 ? JSON.stringify(environments) : undefined,
       }),
       links: serviceLinks,
     },
@@ -180,56 +209,6 @@ export function chartToEntities(
       system: sysName,
     },
   });
-
-  if (!isArgo) return entities;
-
-  for (const { realm, environment, regions } of grouped) {
-    const argoUrls = regions.map(region => ({
-      region,
-      url: argoCdUrl({
-        functionName: functionName,
-        appCode: sysName,
-        chartName: row.chart_name,
-        envName: environment,
-        region,
-      }),
-    }));
-    entities.push({
-      apiVersion: 'backstage.io/v1alpha1',
-      kind: 'Component',
-      metadata: {
-        name: `${componentName}-${environment}`,
-        annotations: baseAnn({
-          'mozilla.org/realm': realm,
-          'mozilla.org/environment': environment,
-          'mozilla.org/regions': regions.join(','),
-          'mozilla.org/chart-name': row.chart_name,
-          'mozilla.org/argocd-urls': argoUrls
-            .map(({ region, url }) => `${region}=${url}`)
-            .join('|'),
-        }),
-        links: [
-          { url: chartUrl, title: 'Helm chart', icon: 'github' },
-          {
-            url: valuesFileUrl(
-              functionName,
-              sysName,
-              componentName,
-              environment,
-            ),
-            title: `Values (${environment})`,
-            icon: 'github',
-          },
-        ],
-      },
-      spec: {
-        type: 'helm-deployment',
-        lifecycle: 'production',
-        owner,
-        subcomponentOf: componentName,
-      },
-    });
-  }
 
   return entities;
 }
