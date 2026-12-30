@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.1.12](https://github.com/mozilla/mozcloud-backstage/compare/v0.1.11...v0.1.12) (2026-12-30)
+
+
+### Features
+
+* **app:** label Systems as tenants in catalog UI ([42ddc6a](https://github.com/mozilla/mozcloud-backstage/commit/42ddc6ae7a45e69f9ad4926fc23174d1fe5a76ed))
+* **app:** name the MozCloud tenant on System pages ([44ac389](https://github.com/mozilla/mozcloud-backstage/commit/44ac389d4370a71518ef5167782f73c3ab616fe0))
+* **app:** show that Systems are MozCloud tenants ([8e66ec7](https://github.com/mozilla/mozcloud-backstage/commit/8e66ec71dcd3adcff8aadb0ab32fc404a25f137b))
+
+
+### Bug Fixes
+
+* **app:** build the tenant link from the System name ([9f2868c](https://github.com/mozilla/mozcloud-backstage/commit/9f2868c2044b1da4b7b21186ea17bfaa6fae4feb))
+* **app:** capitalize Tenant in System labels ([8523667](https://github.com/mozilla/mozcloud-backstage/commit/8523667f4e87d4b2f5ad1b6e4de9b32202a3eeff))
+* **app:** name the owning tenant for overlay-added Systems ([ae75f96](https://github.com/mozilla/mozcloud-backstage/commit/ae75f968824cbbe785902e2df43d299675ae5086))
+* **catalog:** never render the previous System's owner after navigation ([e78d177](https://github.com/mozilla/mozcloud-backstage/commit/e78d177078918fd58a36daa214a1af75173b200d))
+* **catalog:** never render the previous System's owner after navigation ([fd40428](https://github.com/mozilla/mozcloud-backstage/commit/fd40428e18e800f2265e816ca17e4945f8a03fce))
+* **catalog:** tag the owner lookup's failure with its ref too ([57d37d2](https://github.com/mozilla/mozcloud-backstage/commit/57d37d20872bcfce9fccbde32d0a9153ad9782d0))
+* **deps:** move the mozcloud catalog plugin to zod 4 ([3f0f3a3](https://github.com/mozilla/mozcloud-backstage/commit/3f0f3a3344ba5349ad5cc8f992f27480c4081557))
+
 ## [0.1.11](https://github.com/mozilla/mozcloud-backstage/compare/v0.1.10...v0.1.11) (2026-12-16)
 
 
