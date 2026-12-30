@@ -47,9 +47,13 @@ export const MozillaMetadataCard = () => {
   const clusterType = ann['mozilla.org/cluster-type'];
   const riskUuid = ann['mozilla.org/risk-uuid'];
   const tickets = splitCsv(ann['mozilla.org/tickets']);
-  // System name is the tenant's app_code (see tenantToEntities). Not read from
-  // `backstage.io/source-location`, which owner overlays can override.
-  const tenant = entity.metadata.name;
+  // A tenant's own System is named after its app_code (see tenantToEntities);
+  // a System an overlay adds carries that app_code in `spec.system` (see
+  // mergeOverlay). Not read from `backstage.io/source-location`, which owner
+  // overlays can override.
+  const specSystem = entity.spec?.system;
+  const tenant =
+    typeof specSystem === 'string' ? specSystem : entity.metadata.name;
   const tenantUrl = `https://github.com/mozilla/global-platform-admin/blob/main/tenants/${tenant}.yaml`;
 
   return (

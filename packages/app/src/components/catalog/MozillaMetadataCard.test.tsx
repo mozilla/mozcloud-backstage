@@ -45,6 +45,21 @@ it('links to the tenant YAML even when an overlay repoints source-location', asy
   );
 });
 
+// An overlay can add its own System; mergeOverlay stamps it with the tenant's
+// app_code in `spec.system`.
+it('names the owning tenant for a System an overlay added', async () => {
+  await renderCard({
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: 'System',
+    metadata: { name: 'internal-tools' },
+    spec: { owner: 'group:workgroups/merino', system: 'merino' },
+  });
+  expect(screen.getByText('merino').closest('a')).toHaveAttribute(
+    'href',
+    TENANT_URL,
+  );
+});
+
 it('lists the tenant row first', async () => {
   await renderCard(system({ 'mozilla.org/function': 'webservices' }));
   const tenant = screen.getByText('MozCloud tenant');
