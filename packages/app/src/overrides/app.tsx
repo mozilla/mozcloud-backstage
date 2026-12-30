@@ -17,6 +17,7 @@ import {
   SignInPageBlueprint,
   ThemeBlueprint,
   IconBundleBlueprint,
+  TranslationBlueprint,
 } from '@backstage/plugin-app-react';
 import { UnifiedThemeProvider } from '@backstage/theme';
 import LightIcon from '@material-ui/icons/WbSunny';
@@ -30,6 +31,10 @@ import {
 } from '../apis';
 import { mozillaDarkTheme, mozillaLightTheme } from '../theme/mozilla';
 import { GitHubIcon, DawgIcon } from '../components/icons';
+import {
+  catalogReactTenantMessages,
+  catalogTenantMessages,
+} from '../translations/tenantLabels';
 
 const signInPageExtension = SignInPageBlueprint.make({
   params: {
@@ -62,6 +67,16 @@ const mozcloudIcons = IconBundleBlueprint.make({
       dawg: <DawgIcon width="1em" height="1em" />,
     },
   },
+});
+
+const catalogTenantLabels = TranslationBlueprint.make({
+  name: 'catalog-tenant-labels',
+  params: { resource: catalogTenantMessages },
+});
+
+const catalogReactTenantLabels = TranslationBlueprint.make({
+  name: 'catalog-react-tenant-labels',
+  params: { resource: catalogReactTenantMessages },
 });
 
 const sidebarExtension = NavContentBlueprint.make({
@@ -126,5 +141,7 @@ export const appModule = createFrontendModule({
     lightThemeExtension,
     darkThemeExtension,
     mozcloudIcons,
+    catalogTenantLabels,
+    catalogReactTenantLabels,
   ],
 });
