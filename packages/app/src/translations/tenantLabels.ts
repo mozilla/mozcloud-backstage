@@ -10,8 +10,8 @@ import { catalogReactTranslationRef } from '@backstage/plugin-catalog-react/alph
 export const catalogTenantMessages = createTranslationMessages({
   ref: catalogTranslationRef,
   messages: {
-    'aboutCard.systemField.label': 'System (tenant)',
-    'entityLabels.systemLabel': 'System (tenant)',
+    'aboutCard.systemField.label': 'System (Tenant)',
+    'entityLabels.systemLabel': 'System (Tenant)',
     'hasSystemsCard.title': 'Has systems (tenants)',
     'hasSystemsCard.emptyMessage': 'No system (tenant) is part of this domain.',
     'hasComponentsCard.emptyMessage':
@@ -24,6 +24,6 @@ export const catalogTenantMessages = createTranslationMessages({
 export const catalogReactTenantMessages = createTranslationMessages({
   ref: catalogReactTranslationRef,
   messages: {
-    'entityTableColumnTitle.system': 'System (tenant)',
+    'entityTableColumnTitle.system': 'System (Tenant)',
   },
 });

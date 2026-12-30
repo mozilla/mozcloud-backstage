@@ -4,10 +4,10 @@ import {
 } from './tenantLabels';
 
 describe('tenant labels', () => {
-  it('labels System as System (tenant) in the catalog', () => {
+  it('labels System as System (Tenant) in the catalog', () => {
     expect(catalogTenantMessages.messages).toEqual({
-      'aboutCard.systemField.label': 'System (tenant)',
-      'entityLabels.systemLabel': 'System (tenant)',
+      'aboutCard.systemField.label': 'System (Tenant)',
+      'entityLabels.systemLabel': 'System (Tenant)',
       'hasSystemsCard.title': 'Has systems (tenants)',
       'hasSystemsCard.emptyMessage':
         'No system (tenant) is part of this domain.',
@@ -20,7 +20,7 @@ describe('tenant labels', () => {
 
   it('labels the System table column', () => {
     expect(catalogReactTenantMessages.messages).toEqual({
-      'entityTableColumnTitle.system': 'System (tenant)',
+      'entityTableColumnTitle.system': 'System (Tenant)',
     });
   });
 
