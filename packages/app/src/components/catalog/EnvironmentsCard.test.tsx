@@ -80,6 +80,14 @@ it('renders nothing without the annotation', async () => {
   expect(screen.queryByText('Environments')).not.toBeInTheDocument();
 });
 
+it.each(['[null]', '[{}]', '[{"regions":{}}]', '{}'])(
+  'renders nothing for malformed entries: %s',
+  async raw => {
+    await renderCard(service(raw));
+    expect(screen.queryByText('Environments')).not.toBeInTheDocument();
+  },
+);
+
 it('renders nothing when the annotation is not valid JSON', async () => {
   await renderCard(service('not json'));
   expect(screen.queryByText('Environments')).not.toBeInTheDocument();

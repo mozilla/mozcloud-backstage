@@ -59,7 +59,8 @@ const DEFAULT_SCHEDULE = {
  *
  * The tenants source produces Domain / System / Resource entities via
  * {@link tenantToEntities}. The {@link ChartDeploymentsRow} source
- * produces the helm chart Components via {@link chartToEntities}; each row carries the tenant metadata it
+ * produces the helm chart Components and helm-deployment sub-Components
+ * via {@link chartToEntities}; each row carries the tenant metadata it
  * needs so the transform is row-local.
  */
 export class MozcloudTenantEntityProvider implements EntityProvider {

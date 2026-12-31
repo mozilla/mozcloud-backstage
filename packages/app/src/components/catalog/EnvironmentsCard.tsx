@@ -30,11 +30,26 @@ interface ChartEnvironment {
   regions: Array<{ region: string; argocdUrl: string }>;
 }
 
+const isString = (v: unknown): v is string => typeof v === 'string';
+
+// Overlays can set any annotation value, so check the shape before rendering.
+function isChartEnvironment(v: unknown): v is ChartEnvironment {
+  const e = v as Partial<ChartEnvironment> | null;
+  return (
+    !!e &&
+    isString(e.realm) &&
+    isString(e.environment) &&
+    isString(e.valuesUrl) &&
+    Array.isArray(e.regions) &&
+    e.regions.every(r => !!r && isString(r.region) && isString(r.argocdUrl))
+  );
+}
+
 function parseEnvironments(raw?: string): ChartEnvironment[] {
   if (!raw) return [];
   try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter(isChartEnvironment) : [];
   } catch {
     return [];
   }

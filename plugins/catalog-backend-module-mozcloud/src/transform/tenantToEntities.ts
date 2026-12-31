@@ -56,7 +56,7 @@ function costLinks(appCode: string, fn: string): EntityLink[] {
  *   - 1 Resource per realm with a project_id (gcp-project)
  *   - 1 Resource per entry in globals.entitlements.additional_entitlements
  *
- * Chart Components are NOT emitted here —
+ * Chart Components (helm charts + helm-deployments) are NOT emitted here —
  * the `chartToEntities` transform owns those, fed by `chartsDeploymentsQuery`.
  *
  * Workgroup-namespaced Group entities are NOT emitted here — the

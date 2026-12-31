@@ -36,10 +36,9 @@ describe('chartToEntities', () => {
     const services = byKind('Component').filter(
       c => (c.spec as { type?: string }).type === 'service',
     );
-
-    it('emits only the chart Component, no per-environment Components', () => {
-      expect(entities).toHaveLength(1);
-    });
+    const deployments = byKind('Component').filter(
+      c => (c.spec as { type?: string }).type === 'helm-deployment',
+    );
 
     it('names the chart Component after the tenant when chart_count === 1', () => {
       expect(services).toHaveLength(1);
@@ -79,35 +78,43 @@ describe('chartToEntities', () => {
       );
     });
 
-    it('lists one environment per (realm, environment) in first-seen order', () => {
-      expect(environmentsOf(entities)).toEqual([
-        {
-          realm: 'prod',
-          environment: 'prod',
-          valuesUrl:
-            'https://github.com/mozilla/webservices-infra/blob/main/backstage/k8s/backstage/values-prod.yaml',
-          regions: [
-            {
-              region: 'us-west1',
-              argocdUrl:
-                'https://webservices.argocd.global.mozgcp.net/applications/argocd-webservices/backstage-prod-us-west1-backstage?view=tree&resource=',
-            },
-          ],
-        },
-        {
-          realm: 'nonprod',
-          environment: 'stage',
-          valuesUrl:
-            'https://github.com/mozilla/webservices-infra/blob/main/backstage/k8s/backstage/values-stage.yaml',
-          regions: [
-            {
-              region: 'us-west1',
-              argocdUrl:
-                'https://webservices.argocd.global.mozgcp.net/applications/argocd-webservices/backstage-stage-us-west1-backstage?view=tree&resource=',
-            },
-          ],
-        },
+    it('emits one helm-deployment Component per (realm, environment)', () => {
+      expect(deployments.map(d => d.metadata.name).sort()).toEqual([
+        'backstage-prod',
+        'backstage-stage',
       ]);
+    });
+
+    it('names sub-Components <component>-<environment>, subcomponentOf the chart', () => {
+      const stage = deployments.find(
+        d => d.metadata.name === 'backstage-stage',
+      )!;
+      expect(stage.spec).toMatchObject({
+        type: 'helm-deployment',
+        lifecycle: 'production',
+        subcomponentOf: 'backstage',
+        owner: 'group:workgroups/backstage',
+      });
+    });
+
+    it('carries realm/environment/regions on sub-Component annotations', () => {
+      const stage = deployments.find(
+        d => d.metadata.name === 'backstage-stage',
+      )!;
+      const ann = stage.metadata.annotations ?? {};
+      expect(ann['mozilla.org/realm']).toBe('nonprod');
+      expect(ann['mozilla.org/environment']).toBe('stage');
+      expect(ann['mozilla.org/regions']).toBe('us-west1');
+      expect(ann['mozilla.org/chart-name']).toBe('backstage');
+    });
+
+    it('builds an argocd-urls annotation following the Mozilla URL convention', () => {
+      const stage = deployments.find(
+        d => d.metadata.name === 'backstage-stage',
+      )!;
+      expect(stage.metadata.annotations?.['mozilla.org/argocd-urls']).toBe(
+        'us-west1=https://webservices.argocd.global.mozgcp.net/applications/argocd-webservices/backstage-stage-us-west1-backstage?view=tree&resource=',
+      );
     });
   });
 
@@ -134,34 +141,39 @@ describe('chartToEntities', () => {
           (e.spec as { type?: string }).type === 'service',
       )!;
       expect(service.metadata.name).toBe('antenna');
-      expect(environmentsOf(entities)?.[0].regions[0].argocdUrl).toBe(
-        'https://webservices.argocd.global.mozgcp.net/applications/argocd-webservices/socorro-prod-us-west1-antenna?view=tree&resource=',
-      );
+
+      const deployment = entities.find(
+        e =>
+          e.kind === 'Component' &&
+          (e.spec as { type?: string }).type === 'helm-deployment',
+      )!;
+      expect(deployment.metadata.name).toBe('antenna-prod');
+      expect(deployment.spec).toMatchObject({ subcomponentOf: 'antenna' });
     });
   });
 
   describe('region aggregation', () => {
-    it('joins multiple regions for the same (realm, environment) into one environment', () => {
-      const envs = environmentsOf(
-        chartToEntities(
-          baseRow({
-            deployments: [
-              { realm: 'prod', environment: 'prod', region: 'us-west1' },
-              { realm: 'prod', environment: 'prod', region: 'us-east1' },
-              { realm: 'prod', environment: 'prod', region: 'europe-west1' },
-            ],
-          }),
-          LOCATION,
-        ),
-      )!;
-      expect(envs).toHaveLength(1);
-      expect(envs[0].regions.map(r => r.region)).toEqual([
-        'us-west1',
-        'us-east1',
-        'europe-west1',
-      ]);
-      expect(envs[0].regions[1].argocdUrl).toContain(
-        'backstage-prod-us-east1-backstage',
+    it('joins multiple regions for the same (realm, environment) into one Component', () => {
+      const entities = chartToEntities(
+        baseRow({
+          deployments: [
+            { realm: 'prod', environment: 'prod', region: 'us-west1' },
+            { realm: 'prod', environment: 'prod', region: 'us-east1' },
+            { realm: 'prod', environment: 'prod', region: 'europe-west1' },
+          ],
+        }),
+        LOCATION,
+      );
+      const deployments = entities.filter(
+        e =>
+          e.kind === 'Component' &&
+          (e.spec as { type?: string }).type === 'helm-deployment',
+      );
+      expect(deployments).toHaveLength(1);
+      const ann = deployments[0].metadata.annotations ?? {};
+      expect(ann['mozilla.org/regions']).toBe('us-west1,us-east1,europe-west1');
+      expect(ann['mozilla.org/argocd-urls']).toMatch(
+        /us-west1=.*\|us-east1=.*\|europe-west1=.*/,
       );
     });
 
@@ -175,9 +187,13 @@ describe('chartToEntities', () => {
         }),
         LOCATION,
       );
-      const envs = environmentsOf(entities)!;
-      expect(envs).toHaveLength(1);
-      expect(envs[0].regions.map(r => r.region)).toEqual(['us-west1']);
+      const deployments = entities.filter(
+        e => (e.spec as { type?: string }).type === 'helm-deployment',
+      );
+      expect(deployments).toHaveLength(1);
+      expect(deployments[0].metadata.annotations?.['mozilla.org/regions']).toBe(
+        'us-west1',
+      );
     });
 
     it('drops deployment rows missing realm/environment/region', () => {
@@ -192,12 +208,15 @@ describe('chartToEntities', () => {
         }),
         LOCATION,
       );
-      expect(environmentsOf(entities)).toHaveLength(1);
+      const deployments = entities.filter(
+        e => (e.spec as { type?: string }).type === 'helm-deployment',
+      );
+      expect(deployments).toHaveLength(1);
     });
   });
 
   describe('non-argocd deployments', () => {
-    it('omits the deployments annotation when deployment_type is gha', () => {
+    it('skips helm-deployment Components when deployment_type is gha', () => {
       const entities = chartToEntities(
         baseRow({
           deployment_type: 'gha',
@@ -207,14 +226,18 @@ describe('chartToEntities', () => {
         }),
         LOCATION,
       );
-      expect(environmentsOf(entities)).toBeUndefined();
+      expect(
+        entities.filter(
+          e => (e.spec as { type?: string }).type === 'helm-deployment',
+        ),
+      ).toHaveLength(0);
       // The chart Component is still emitted
       expect(
         entities.filter(e => (e.spec as { type?: string }).type === 'service'),
       ).toHaveLength(1);
     });
 
-    it('omits the deployments annotation when deployment_type is unset', () => {
+    it('skips helm-deployment Components when deployment_type is unset', () => {
       const entities = chartToEntities(
         baseRow({
           deployment_type: undefined,
@@ -224,7 +247,11 @@ describe('chartToEntities', () => {
         }),
         LOCATION,
       );
-      expect(environmentsOf(entities)).toBeUndefined();
+      expect(
+        entities.filter(
+          e => (e.spec as { type?: string }).type === 'helm-deployment',
+        ),
+      ).toHaveLength(0);
     });
   });
 
@@ -310,11 +337,10 @@ describe('chartToEntities', () => {
   });
 
   describe('empty deployments', () => {
-    it('omits the deployments annotation for argocd charts with no deployments', () => {
+    it('emits only the chart Component for argocd charts with no deployments', () => {
       const entities = chartToEntities(baseRow({ deployments: [] }), LOCATION);
       expect(entities).toHaveLength(1);
       expect((entities[0].spec as { type?: string }).type).toBe('service');
-      expect(environmentsOf(entities)).toBeUndefined();
     });
   });
 
@@ -337,6 +363,9 @@ describe('chartToEntities', () => {
     const service = entities.find(
       e => (e.spec as { type?: string }).type === 'service',
     )!;
+    const deployments = entities.filter(
+      e => (e.spec as { type?: string }).type === 'helm-deployment',
+    );
     const linkUrl = (e: (typeof entities)[number], title: string) =>
       (e.metadata.links ?? []).find(l => l.title === title)?.url;
     const argoLinks = (e: (typeof entities)[number]) =>
@@ -358,6 +387,18 @@ describe('chartToEntities', () => {
       ).toEqual(['ArgoCD: prod (us-west1)', 'ArgoCD: stage (us-west1)']);
       expect(linkUrl(service, 'ArgoCD: stage (us-west1)')).toBe(
         'https://webservices.argocd.global.mozgcp.net/applications/argocd-webservices/backstage-stage-us-west1-backstage?view=tree&resource=',
+      );
+    });
+
+    it('links each helm-deployment to the chart dir and its env values file', () => {
+      const stage = deployments.find(
+        d => d.metadata.name === 'backstage-stage',
+      )!;
+      expect(linkUrl(stage, 'Helm chart')).toBe(
+        'https://github.com/mozilla/webservices-infra/tree/main/backstage/k8s/backstage',
+      );
+      expect(linkUrl(stage, 'Values (stage)')).toBe(
+        'https://github.com/mozilla/webservices-infra/blob/main/backstage/k8s/backstage/values-stage.yaml',
       );
     });
 
@@ -385,6 +426,67 @@ describe('chartToEntities', () => {
       expect((gha.metadata.links ?? []).map(l => l.title)).toEqual([
         'Helm chart',
       ]);
+    });
+  });
+
+  describe('mozilla.org/deployments annotation', () => {
+    it('lists one environment per (realm, environment) in first-seen order', () => {
+      expect(environmentsOf(chartToEntities(baseRow(), LOCATION))).toEqual([
+        {
+          realm: 'prod',
+          environment: 'prod',
+          valuesUrl:
+            'https://github.com/mozilla/webservices-infra/blob/main/backstage/k8s/backstage/values-prod.yaml',
+          regions: [
+            {
+              region: 'us-west1',
+              argocdUrl:
+                'https://webservices.argocd.global.mozgcp.net/applications/argocd-webservices/backstage-prod-us-west1-backstage?view=tree&resource=',
+            },
+          ],
+        },
+        {
+          realm: 'nonprod',
+          environment: 'stage',
+          valuesUrl:
+            'https://github.com/mozilla/webservices-infra/blob/main/backstage/k8s/backstage/values-stage.yaml',
+          regions: [
+            {
+              region: 'us-west1',
+              argocdUrl:
+                'https://webservices.argocd.global.mozgcp.net/applications/argocd-webservices/backstage-stage-us-west1-backstage?view=tree&resource=',
+            },
+          ],
+        },
+      ]);
+    });
+
+    it('groups and dedupes regions within one environment', () => {
+      const envs = environmentsOf(
+        chartToEntities(
+          baseRow({
+            deployments: [
+              { realm: 'prod', environment: 'prod', region: 'us-west1' },
+              { realm: 'prod', environment: 'prod', region: 'europe-west1' },
+              { realm: 'prod', environment: 'prod', region: 'us-west1' },
+            ],
+          }),
+          LOCATION,
+        ),
+      )!;
+      expect(envs).toHaveLength(1);
+      expect(envs[0].regions.map(r => r.region)).toEqual([
+        'us-west1',
+        'europe-west1',
+      ]);
+    });
+
+    it.each([
+      ['gha', baseRow({ deployment_type: 'gha' })],
+      ['unset deployment_type', baseRow({ deployment_type: undefined })],
+      ['no deployments', baseRow({ deployments: [] })],
+    ])('is omitted for %s', (_, row) => {
+      expect(environmentsOf(chartToEntities(row, LOCATION))).toBeUndefined();
     });
   });
 });

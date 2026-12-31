@@ -63,6 +63,21 @@ const chartCard = EntityCardBlueprint.make({
   },
 });
 
+// Deprecated with the helm-deployment Components it renders (MZCLD-5619).
+const deploymentCard = EntityCardBlueprint.make({
+  name: 'mozcloud-deployment',
+  params: {
+    filter: { kind: 'component', 'spec.type': 'helm-deployment' },
+    type: 'info',
+    loader: async () => {
+      const { DeploymentCard } = await import(
+        '../components/catalog/DeploymentCard'
+      );
+      return <DeploymentCard />;
+    },
+  },
+});
+
 const environmentsCard = EntityCardBlueprint.make({
   name: 'mozcloud-environments',
   params: {
@@ -119,6 +134,7 @@ export const catalogModule = createFrontendModule({
     mozillaMetadataCard,
     gcpProjectCard,
     chartCard,
+    deploymentCard,
     environmentsCard,
     diagramContent,
   ],
