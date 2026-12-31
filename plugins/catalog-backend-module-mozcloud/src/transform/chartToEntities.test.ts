@@ -1,7 +1,14 @@
+import { Entity } from '@backstage/catalog-model';
 import { ChartDeploymentsRow } from './schema';
-import { chartToEntities } from './chartToEntities';
+import { ChartEnvironment, chartToEntities } from './chartToEntities';
 
 const LOCATION = 'mozcloud:fake';
+
+/** The service Component's parsed `mozilla.org/deployments`, or undefined. */
+const environmentsOf = (entities: Entity[]): ChartEnvironment[] | undefined => {
+  const raw = entities[0].metadata.annotations?.['mozilla.org/deployments'];
+  return raw === undefined ? undefined : JSON.parse(raw);
+};
 
 const baseRow = (
   overrides: Partial<ChartDeploymentsRow> = {},
@@ -419,6 +426,67 @@ describe('chartToEntities', () => {
       expect((gha.metadata.links ?? []).map(l => l.title)).toEqual([
         'Helm chart',
       ]);
+    });
+  });
+
+  describe('mozilla.org/deployments annotation', () => {
+    it('lists one environment per (realm, environment) in first-seen order', () => {
+      expect(environmentsOf(chartToEntities(baseRow(), LOCATION))).toEqual([
+        {
+          realm: 'prod',
+          environment: 'prod',
+          valuesUrl:
+            'https://github.com/mozilla/webservices-infra/blob/main/backstage/k8s/backstage/values-prod.yaml',
+          regions: [
+            {
+              region: 'us-west1',
+              argocdUrl:
+                'https://webservices.argocd.global.mozgcp.net/applications/argocd-webservices/backstage-prod-us-west1-backstage?view=tree&resource=',
+            },
+          ],
+        },
+        {
+          realm: 'nonprod',
+          environment: 'stage',
+          valuesUrl:
+            'https://github.com/mozilla/webservices-infra/blob/main/backstage/k8s/backstage/values-stage.yaml',
+          regions: [
+            {
+              region: 'us-west1',
+              argocdUrl:
+                'https://webservices.argocd.global.mozgcp.net/applications/argocd-webservices/backstage-stage-us-west1-backstage?view=tree&resource=',
+            },
+          ],
+        },
+      ]);
+    });
+
+    it('groups and dedupes regions within one environment', () => {
+      const envs = environmentsOf(
+        chartToEntities(
+          baseRow({
+            deployments: [
+              { realm: 'prod', environment: 'prod', region: 'us-west1' },
+              { realm: 'prod', environment: 'prod', region: 'europe-west1' },
+              { realm: 'prod', environment: 'prod', region: 'us-west1' },
+            ],
+          }),
+          LOCATION,
+        ),
+      )!;
+      expect(envs).toHaveLength(1);
+      expect(envs[0].regions.map(r => r.region)).toEqual([
+        'us-west1',
+        'europe-west1',
+      ]);
+    });
+
+    it.each([
+      ['gha', baseRow({ deployment_type: 'gha' })],
+      ['unset deployment_type', baseRow({ deployment_type: undefined })],
+      ['no deployments', baseRow({ deployments: [] })],
+    ])('is omitted for %s', (_, row) => {
+      expect(environmentsOf(chartToEntities(row, LOCATION))).toBeUndefined();
     });
   });
 });

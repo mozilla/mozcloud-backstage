@@ -63,6 +63,7 @@ const chartCard = EntityCardBlueprint.make({
   },
 });
 
+// Deprecated with the helm-deployment Components it renders (MZCLD-5619).
 const deploymentCard = EntityCardBlueprint.make({
   name: 'mozcloud-deployment',
   params: {
@@ -73,6 +74,24 @@ const deploymentCard = EntityCardBlueprint.make({
         '../components/catalog/DeploymentCard'
       );
       return <DeploymentCard />;
+    },
+  },
+});
+
+const environmentsCard = EntityCardBlueprint.make({
+  name: 'mozcloud-environments',
+  params: {
+    filter: {
+      kind: 'component',
+      'spec.type': 'service',
+      'metadata.annotations.mozilla.org/deployments': { $exists: true },
+    },
+    type: 'content',
+    loader: async () => {
+      const { EnvironmentsCard } = await import(
+        '../components/catalog/EnvironmentsCard'
+      );
+      return <EnvironmentsCard />;
     },
   },
 });
@@ -93,7 +112,7 @@ const diagramContent = EntityContentBlueprint.make({
 
 /**
  * Overrides for the catalog plugin. Adds Mozilla-specific cards (System
- * metadata, incident response, GCP project info, chart/deployment details)
+ * metadata, incident response, GCP project info, chart details and environments)
  * on Overview, and
  * registers a dedicated Diagram tab for the relations graph.
  *
@@ -116,6 +135,7 @@ export const catalogModule = createFrontendModule({
     gcpProjectCard,
     chartCard,
     deploymentCard,
+    environmentsCard,
     diagramContent,
   ],
 });
