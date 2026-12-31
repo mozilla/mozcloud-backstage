@@ -112,10 +112,6 @@ function groupRealmEnvRegions(
  * array with one {@link ChartEnvironment} per `(realm, environment)` observed
  * in `deployments[]`: its regions with their ArgoCD app URLs, and its
  * `values-<environment>.yaml` URL. The Environments card renders it.
- *
- * Also emits the deprecated `helm-deployment` Component per
- * `(realm, environment)`, `subcomponentOf` the chart, until consumers have
- * moved to the annotation.
  */
 export function chartToEntities(
   row: ChartDeploymentsRow,
@@ -213,38 +209,6 @@ export function chartToEntities(
       system: sysName,
     },
   });
-
-  // Deprecated: superseded by `mozilla.org/deployments` on the service.
-  // Kept for one release so open pages and the incident-triage skill keep
-  // working while they move over (MZCLD-5619).
-  for (const { realm, environment, regions, valuesUrl } of environments) {
-    entities.push({
-      apiVersion: 'backstage.io/v1alpha1',
-      kind: 'Component',
-      metadata: {
-        name: `${componentName}-${environment}`,
-        annotations: baseAnn({
-          'mozilla.org/realm': realm,
-          'mozilla.org/environment': environment,
-          'mozilla.org/regions': regions.map(r => r.region).join(','),
-          'mozilla.org/chart-name': row.chart_name,
-          'mozilla.org/argocd-urls': regions
-            .map(({ region, argocdUrl }) => `${region}=${argocdUrl}`)
-            .join('|'),
-        }),
-        links: [
-          { url: chartUrl, title: 'Helm chart', icon: 'github' },
-          { url: valuesUrl, title: `Values (${environment})`, icon: 'github' },
-        ],
-      },
-      spec: {
-        type: 'helm-deployment',
-        lifecycle: 'production',
-        owner,
-        subcomponentOf: componentName,
-      },
-    });
-  }
 
   return entities;
 }

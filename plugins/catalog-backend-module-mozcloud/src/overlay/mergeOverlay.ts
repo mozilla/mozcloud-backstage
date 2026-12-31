@@ -33,10 +33,7 @@ export function entityRef(entity: Entity): string {
 /**
  * Whether an entity belongs to the given tenant. True for the tenant's
  * own System (named after the app_code) and for any entity attached to
- * that System via `spec.system`. helm-deployment sub-Components use
- * `spec.subcomponentOf` rather than `spec.system`, so they are not
- * directly addressable by overlays — overlays target the chart Component
- * or the System instead.
+ * that System via `spec.system`.
  */
 export function belongsToTenant(entity: Entity, appCode: string): boolean {
   if (entity.kind === 'System' && entity.metadata.name === appCode) return true;
