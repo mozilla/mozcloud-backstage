@@ -76,10 +76,13 @@ app:
           initialRelationAggregation: aggregated
           filter: { kind: { $in: [Group, User] } }
 
+    # Only entities with a selector: overlay Components (e.g. ai-agent) and
+    # helm-deployment Components have none and would show "Missing Annotation".
     - entity-card:grafana/dashboards:
         config:
           type: content
-          filter: { kind: { $in: [Component, System] } }
+          filter:
+            metadata.annotations.grafana/dashboard-selector: { $exists: true }
 
     - entity-card:grafana/alerts: false
 
