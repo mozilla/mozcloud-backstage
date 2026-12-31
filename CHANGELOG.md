@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.1.13](https://github.com/mozilla/mozcloud-backstage/compare/v0.1.12...v0.1.13) (2026-12-31)
+
+
+### Features
+
+* **app:** show chart environments on the service page ([8b611e9](https://github.com/mozilla/mozcloud-backstage/commit/8b611e9f9007ec2b42c3c9fa2858fddde9d5e6bb))
+* **catalog:** fold chart environments into the service Component ([6cba273](https://github.com/mozilla/mozcloud-backstage/commit/6cba2737b1b0b1ee20f7dfe752ddba68703c54d8))
+* **catalog:** show chart environments on the service page ([f662273](https://github.com/mozilla/mozcloud-backstage/commit/f662273c49efb622b260fce32f1577fe02bca214))
+
+
+### Bug Fixes
+
+* **backstage:** show Grafana Dashboards card only on entities with a dashboard selector ([faf3e5f](https://github.com/mozilla/mozcloud-backstage/commit/faf3e5f5325d2bea02cbf6057f95a49b2c4d909c))
+* **catalog:** keep helm-deployment Components for one release ([3de681f](https://github.com/mozilla/mozcloud-backstage/commit/3de681f6ac94129d95330ab58af81e53371fca66))
+* **grafana:** show Dashboards card only on entities with a dashboard selector ([e149067](https://github.com/mozilla/mozcloud-backstage/commit/e14906733853faaed718e21d44a8e160b949936c))
+
 ## [0.1.12](https://github.com/mozilla/mozcloud-backstage/compare/v0.1.11...v0.1.12) (2026-12-30)
 
 
