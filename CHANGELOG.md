@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.14](https://github.com/mozilla/mozcloud-backstage/compare/v0.1.13...v0.1.14) (2026-12-31)
+
+
+### Features
+
+* **catalog:** drop the deprecated helm-deployment Components ([176e95d](https://github.com/mozilla/mozcloud-backstage/commit/176e95dd8fac9d88c6c0f7506dc9c1264d346b4e))
+* **catalog:** drop the deprecated helm-deployment Components ([5388fd2](https://github.com/mozilla/mozcloud-backstage/commit/5388fd24f1a314a40eb344600ee8355115f5cbf6))
+
 ## [0.1.13](https://github.com/mozilla/mozcloud-backstage/compare/v0.1.12...v0.1.13) (2026-12-31)
 
 
