@@ -15014,6 +15014,7 @@ __metadata:
     "@backstage/ui": "npm:^0.20.1"
     "@material-ui/core": "npm:^4.12.2"
     "@material-ui/icons": "npm:^4.9.1"
+    "@remixicon/react": "npm:^4.6.0"
     "@testing-library/dom": "npm:^9.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^14.0.0"
