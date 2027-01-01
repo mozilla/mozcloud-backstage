@@ -80,7 +80,7 @@ const catalogReactTenantLabels = TranslationBlueprint.make({
 });
 
 const sidebarExtension = NavContentBlueprint.make({
-  params: { component: () => <Sidebar /> },
+  params: { component: Sidebar },
 });
 
 const alertDisplayElement = AppRootElementBlueprint.make({
@@ -93,31 +93,43 @@ const oauthRequestDialogElement = AppRootElementBlueprint.make({
   params: { element: <OAuthRequestDialog /> },
 });
 
-const lightThemeExtension = ThemeBlueprint.make({
-  name: 'light',
+// The Mozilla themes sit beside the stock Backstage `light` / `dark` themes
+// (distinct ids, so they no longer replace them) and are picked from
+// Settings > Appearance. `themeName` sets `data-theme-name="mozilla"` on
+// <body>, which scopes the BUI variables in `theme/mozilla/mozilla.css`.
+const mozillaLightThemeExtension = ThemeBlueprint.make({
+  name: 'mozilla-light',
   params: {
     theme: {
-      id: 'light',
+      id: 'mozilla-light',
       title: 'Mozilla Light',
       variant: 'light',
       icon: <LightIcon />,
       Provider: ({ children }) => (
-        <UnifiedThemeProvider theme={mozillaLightTheme} children={children} />
+        <UnifiedThemeProvider
+          theme={mozillaLightTheme}
+          themeName="mozilla"
+          children={children}
+        />
       ),
     },
   },
 });
 
-const darkThemeExtension = ThemeBlueprint.make({
-  name: 'dark',
+const mozillaDarkThemeExtension = ThemeBlueprint.make({
+  name: 'mozilla-dark',
   params: {
     theme: {
-      id: 'dark',
+      id: 'mozilla-dark',
       title: 'Mozilla Dark',
       variant: 'dark',
       icon: <DarkIcon />,
       Provider: ({ children }) => (
-        <UnifiedThemeProvider theme={mozillaDarkTheme} children={children} />
+        <UnifiedThemeProvider
+          theme={mozillaDarkTheme}
+          themeName="mozilla"
+          children={children}
+        />
       ),
     },
   },
@@ -138,8 +150,8 @@ export const appModule = createFrontendModule({
     sidebarExtension,
     alertDisplayElement,
     oauthRequestDialogElement,
-    lightThemeExtension,
-    darkThemeExtension,
+    mozillaLightThemeExtension,
+    mozillaDarkThemeExtension,
     mozcloudIcons,
     catalogTenantLabels,
     catalogReactTenantLabels,

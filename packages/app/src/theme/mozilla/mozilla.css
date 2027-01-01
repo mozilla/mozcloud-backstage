@@ -14,6 +14,10 @@
  * but covers light AND dark via the `data-theme-mode` attribute BUI
  * sets on the DOM, and adds the dark overrides apertureBui doesn't.
  *
+ * Scoped to `[data-theme-name='mozilla']`, which only the Mozilla Light /
+ * Dark themes set on <body> (`themeName` in `overrides/app.tsx`), so the
+ * stock Backstage themes keep BUI's own defaults.
+ *
  * Per the brand guide (https://brand.mozilla.com/document/231#/-/color):
  *  - Page backgrounds use `white` (#FAFAFA) / `black` (#161616). Strong
  *    variants are typography-only.
@@ -25,7 +29,7 @@
  *    the data-viz palette.
  */
 
-:root {
+[data-theme-name='mozilla'] {
   /* ---- Typography ----------------------------------------------- */
   --bui-font-regular: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     Helvetica, Arial, sans-serif;
@@ -85,7 +89,7 @@
   --bui-ring: #d6ffcd; /* green +1 — pale green focus halo */
 }
 
-[data-theme-mode='dark'] {
+[data-theme-name='mozilla'][data-theme-mode='dark'] {
   /* ---- Foreground ----------------------------------------------- */
   --bui-fg-primary: #ffffff; /* strong-white */
   --bui-fg-secondary: #b3b3b3; /* grey */

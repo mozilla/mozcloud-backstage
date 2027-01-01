@@ -1,15 +1,3 @@
-import HomeIcon from '@material-ui/icons/Home';
-import CategoryIcon from '@material-ui/icons/Category';
-import MenuIcon from '@material-ui/icons/Menu';
-import SearchIcon from '@material-ui/icons/Search';
-import GroupIcon from '@material-ui/icons/People';
-import BuildIcon from '@material-ui/icons/Build';
-import AddCircleOutlineIcon from '@material-ui/icons/AddCircleOutline';
-import {
-  Settings as SidebarSettings,
-  UserSettingsSignInAvatar,
-} from '@backstage/plugin-user-settings';
-import { SidebarSearchModal } from '@backstage/plugin-search';
 import {
   Sidebar as BackstageSidebar,
   SidebarDivider,
@@ -18,45 +6,72 @@ import {
   SidebarScrollWrapper,
   SidebarSpace,
 } from '@backstage/core-components';
+import { NavContentComponentProps } from '@backstage/plugin-app-react';
+import { SidebarSearchModal } from '@backstage/plugin-search';
+import { UserSettingsSignInAvatar } from '@backstage/plugin-user-settings';
 import { MyGroupsSidebarItem } from '@backstage/plugin-org';
 import { RequirePermission } from '@backstage/plugin-permission-react';
 import { devToolsAdministerPermission } from '@backstage/plugin-devtools-common';
+import { RiGroupLine, RiMenuLine, RiSearchLine } from '@remixicon/react';
 import { SidebarLogo } from './SidebarLogo';
 
-export const Sidebar = () => (
-  <BackstageSidebar>
-    <SidebarLogo />
-    <SidebarGroup label="Search" icon={<SearchIcon />} to="/search">
-      <SidebarSearchModal />
-    </SidebarGroup>
-    <SidebarDivider />
-    <SidebarGroup label="Menu" icon={<MenuIcon />}>
-      <SidebarItem icon={HomeIcon} to="" text="Home" />
-      <SidebarItem icon={CategoryIcon} to="catalog" text="Catalog" />
-      <MyGroupsSidebarItem
-        singularTitle="My Group"
-        pluralTitle="My Groups"
-        icon={GroupIcon}
-      />
-      <RequirePermission
-        permission={devToolsAdministerPermission}
-        errorPage={<></>}
-      >
-        <SidebarItem icon={BuildIcon} to="devtools" text="DevTools" />
-      </RequirePermission>
-      {/* <SidebarItem icon={LibraryBooks} to="docs" text="Docs" /> */}
-      <SidebarItem icon={AddCircleOutlineIcon} to="create" text="Create..." />
+const GroupIcon = () => <RiGroupLine size={20} />;
+
+/**
+ * Sidebar modelled on the Backstage demo app
+ * (https://github.com/backstage/demo/blob/master/packages/app/src/components/Root/Sidebar.tsx).
+ * Nav items and their icons come from each plugin's page extension, so new
+ * plugin pages show up under the divider without editing this file.
+ */
+export const Sidebar = ({ navItems }: NavContentComponentProps) => {
+  const nav = navItems.withComponent(item => (
+    <SidebarItem icon={() => item.icon} to={item.href} text={item.title} />
+  ));
+
+  // Not top-level entries: search uses the modal below; the rest are
+  // reached from entity pages or aren't part of the catalog workflow.
+  nav.take('page:search');
+  nav.take('page:kubernetes');
+  nav.take('page:catalog-graph');
+  nav.take('page:catalog-import');
+
+  return (
+    <BackstageSidebar>
+      <SidebarLogo />
+      <SidebarGroup label="Search" icon={<RiSearchLine />} to="/search">
+        <SidebarSearchModal />
+      </SidebarGroup>
       <SidebarDivider />
-      <SidebarScrollWrapper />
-    </SidebarGroup>
-    <SidebarSpace />
-    <SidebarDivider />
-    <SidebarGroup
-      label="Settings"
-      icon={<UserSettingsSignInAvatar />}
-      to="/settings"
-    >
-      <SidebarSettings />
-    </SidebarGroup>
-  </BackstageSidebar>
-);
+      <SidebarGroup label="Menu" icon={<RiMenuLine />}>
+        {nav.take('page:home')}
+        {nav.take('page:catalog')}
+        <MyGroupsSidebarItem
+          singularTitle="My Group"
+          pluralTitle="My Groups"
+          icon={GroupIcon}
+        />
+        {nav.take('page:api-docs')}
+        {nav.take('page:scaffolder')}
+        <SidebarDivider />
+        <SidebarScrollWrapper>
+          <RequirePermission
+            permission={devToolsAdministerPermission}
+            errorPage={<></>}
+          >
+            {nav.take('page:devtools')}
+          </RequirePermission>
+          {nav.rest({ sortBy: 'title' })}
+        </SidebarScrollWrapper>
+      </SidebarGroup>
+      <SidebarSpace />
+      <SidebarDivider />
+      <SidebarGroup
+        label="Settings"
+        icon={<UserSettingsSignInAvatar />}
+        to="/settings"
+      >
+        {nav.take('page:user-settings')}
+      </SidebarGroup>
+    </BackstageSidebar>
+  );
+};
